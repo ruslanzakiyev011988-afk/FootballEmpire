@@ -11,7 +11,8 @@ func _ready() -> void:
 	if new_career_btn:
 		new_career_btn.pressed.connect(_on_new_career_pressed)
 	if continue_btn:
-		continue_btn.disabled = not SaveSystem.has_save()
+		var has_save := SaveSystem.has_save() if (SaveSystem and SaveSystem.has_method("has_save")) else false
+		continue_btn.disabled = not has_save
 		continue_btn.pressed.connect(_on_continue_pressed)
 	if quick_start_btn:
 		quick_start_btn.pressed.connect(_on_quick_start_pressed)
@@ -20,10 +21,14 @@ func _on_new_career_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/CareerSetup.tscn")
 
 func _on_continue_pressed() -> void:
-	if SaveSystem.load_game(GameState):
-		get_tree().change_scene_to_file("res://scenes/ClubView.tscn")
+	if SaveSystem and SaveSystem.has_method("load_game"):
+		if SaveSystem.load_game(GameState):
+			get_tree().change_scene_to_file("res://scenes/ClubView.tscn")
 
 func _on_quick_start_pressed() -> void:
-	GameState.load_seed_data()
-	GameState.start_new_career("club_owner", "Главный тренер", "real_madrid")
+	if GameState:
+		if GameState.has_method("load_seed_data"):
+			GameState.load_seed_data()
+		if GameState.has_method("start_new_career"):
+			GameState.start_new_career("club_owner", "Главный тренер", "real_madrid")
 	get_tree().change_scene_to_file("res://scenes/ClubView.tscn")
