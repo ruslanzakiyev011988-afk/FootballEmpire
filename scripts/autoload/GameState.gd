@@ -581,7 +581,7 @@ func play_next_match(detailed: bool = false, tactic: String = "balanced") -> Dic
 	}
 	last_match_report = report
 
-		my_club["played"] = int(my_club.get("played", 0)) + 1
+	my_club["played"] = int(my_club.get("played", 0)) + 1
 	my_club["goals_for"] = int(my_club.get("goals_for", 0)) + hg
 	my_club["goals_against"] = int(my_club.get("goals_against", 0)) + ag
 
