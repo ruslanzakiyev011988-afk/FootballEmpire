@@ -18,10 +18,18 @@ func _ready() -> void:
 	if preset_club_option:
 		preset_club_option.clear()
 		_preset_ids.clear()
-		for c_id in GameState.clubs.keys():
-			var c: Club = GameState.clubs[c_id]
-			preset_club_option.add_item("%s (%s)" % [c.name, c.league_id])
-			_preset_ids.append(c.id)
+		if GameState and GameState.clubs is Dictionary:
+			for c_id in GameState.clubs.keys():
+				var c = GameState.clubs[c_id]
+				if c == null:
+					continue
+				var c_name := str(c.get("name") if c is Dictionary else c.name)
+				var c_league := str(c.get("league_id") if c is Dictionary else c.league_id)
+				var c_real_id := str(c.get("id") if c is Dictionary else c.id)
+				if c_real_id.is_empty():
+					c_real_id = str(c_id)
+				preset_club_option.add_item("%s (%s)" % [c_name, c_league])
+				_preset_ids.append(c_real_id)
 		preset_club_option.add_item("Создать свой клуб...")
 		_preset_ids.append("__CUSTOM__")
 
@@ -32,22 +40,28 @@ func _ready() -> void:
 
 func _on_start_pressed() -> void:
 	var chosen_mode := "club_owner" if (mode_option == null or mode_option.selected == 0) else "manager"
-	var coach_name := coach_input.text if coach_input else "Главный тренер"
-	var idx := preset_club_option.selected if preset_club_option else 0
-	var selected_id := str(_preset_ids[idx]) if idx >= 0 and idx < _preset_ids.size() else "real_madrid"
+	var raw_coach := coach_input.text if coach_input else ""
+	var coach_name := raw_coach.strip_edges() if not raw_coach.strip_edges().is_empty() else "Главный тренер"
 
-	if selected_id == "__CUSTOM__":
-		var custom_name := club_name_input.text if club_name_input else "Empire United"
-		GameState.create_and_select_custom_club(
-			custom_name, "ESP", "ESP_D1", "Мадрид", custom_name + " Arena", 15000000, 68, 51.0
-		)
-		GameState.mode = chosen_mode
-		GameState.coach_name = coach_name.strip_edges() if not coach_name.strip_edges().is_empty() else "Главный тренер"
-		GameState.current_year = 2026
-		GameState.current_day = 1
-		GameState.season_week = 1
+	var idx := preset_club_option.selected if preset_club_option else 0
+	var selected_id := str(_preset_ids[idx]) if idx >= 0 and idx < _preset_ids.size() else "__CUSTOM__"
+
+	var raw_custom := club_name_input.text.strip_edges() if club_name_input else ""
+	if selected_id == "__CUSTOM__" or not raw_custom.is_empty():
+		var custom_name := raw_custom if not raw_custom.is_empty() else "Empire United"
+		if GameState and GameState.has_method("create_and_select_custom_club"):
+			GameState.create_and_select_custom_club(
+				custom_name, "ESP", "ESP_D1", "Мадрид", custom_name + " Arena", 15000000, 68, 51.0
+			)
+		if GameState:
+			GameState.mode = chosen_mode
+			GameState.coach_name = coach_name
+			GameState.current_year = 2026
+			GameState.current_day = 1
+			GameState.season_week = 1
 	else:
-		GameState.start_new_career(chosen_mode, coach_name, selected_id)
+		if GameState and GameState.has_method("start_new_career"):
+			GameState.start_new_career(chosen_mode, coach_name, selected_id)
 
 	get_tree().change_scene_to_file("res://scenes/ClubView.tscn")
 
