@@ -8,6 +8,9 @@ var _fixture_label: Label
 var _squad_list: RichTextLabel
 var _feedback_label: Label
 
+var _league_bar: HFlowContainer
+var _club_bar: HFlowContainer
+
 var _plus7_btn: Button
 var _match_btn: Button
 var _save_btn: Button
@@ -18,6 +21,9 @@ var _transfer_btn: Button
 
 func _ready() -> void:
 	_bind_nodes()
+	_ensure_selector_bars()
+	_rebuild_league_buttons()
+	_rebuild_club_buttons()
 	_connect_signals()
 	_apply_chunky_buttons()
 	_refresh_view()
@@ -51,6 +57,103 @@ func _bind_nodes() -> void:
 
 	_ensure_action_buttons()
 
+func _ensure_selector_bars() -> void:
+	var host := _find_main_vbox()
+	if host == null:
+		host = self
+
+	if _league_bar == null:
+		var l_lbl := Label.new()
+		l_lbl.text = "ВЫБЕРИ ЛИГУ:"
+		l_lbl.add_theme_font_size_override("font_size", 28)
+		host.add_child(l_lbl)
+		host.move_child(l_lbl, 0)
+
+		_league_bar = HFlowContainer.new()
+		_league_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_league_bar.add_theme_constant_override("h_separation", 12)
+		_league_bar.add_theme_constant_override("v_separation", 12)
+		host.add_child(_league_bar)
+		host.move_child(_league_bar, 1)
+
+	if _club_bar == null:
+		var c_lbl := Label.new()
+		c_lbl.text = "КЛУБЫ ВЫБРАННОЙ ЛИГИ:"
+		c_lbl.add_theme_font_size_override("font_size", 28)
+		host.add_child(c_lbl)
+		host.move_child(c_lbl, 2)
+
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(0, 260)
+		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		host.add_child(scroll)
+		host.move_child(scroll, 3)
+
+		_club_bar = HFlowContainer.new()
+		_club_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_club_bar.add_theme_constant_override("h_separation", 12)
+		_club_bar.add_theme_constant_override("v_separation", 12)
+		scroll.add_child(_club_bar)
+
+func _rebuild_league_buttons() -> void:
+	if _league_bar == null:
+		return
+	for ch in _league_bar.get_children():
+		ch.queue_free()
+
+	var gs := _gs()
+	if gs == null or not gs.has_method("get_leagues"):
+		return
+
+	var cur_lid := str(gs.active_league_id) if "active_league_id" in gs else ""
+	for lg in gs.get_leagues():
+		if not (lg is Dictionary):
+			continue
+		var lid := str(lg.get("id", ""))
+		var lname := str(lg.get("name", lid))
+		var btn := Button.new()
+		btn.text = ("[✓] " if lid == cur_lid else "") + lname
+		btn.custom_minimum_size = Vector2(280, 96)
+		btn.add_theme_font_size_override("font_size", 26)
+		btn.pressed.connect(func():
+			gs.select_league(lid)
+			_rebuild_league_buttons()
+			_rebuild_club_buttons()
+			_set_feedback("Лига: %s" % lname)
+			_refresh_view()
+		)
+		_league_bar.add_child(btn)
+
+func _rebuild_club_buttons() -> void:
+	if _club_bar == null:
+		return
+	for ch in _club_bar.get_children():
+		ch.queue_free()
+
+	var gs := _gs()
+	if gs == null or not gs.has_method("get_clubs_for_league"):
+		return
+
+	var cur_lid := str(gs.active_league_id) if "active_league_id" in gs else ""
+	var cur_cid := str(gs.active_club_id) if "active_club_id" in gs else ""
+	for cl in gs.get_clubs_for_league(cur_lid):
+		if not (cl is Dictionary):
+			continue
+		var cid := str(cl.get("id", ""))
+		var cname := str(cl.get("name", cid))
+		var rep := int(cl.get("reputation", 60))
+		var btn := Button.new()
+		btn.text = ("%s%s (Р%d)" % ["★ " if cid == cur_cid else "", cname, rep])
+		btn.custom_minimum_size = Vector2(260, 96)
+		btn.add_theme_font_size_override("font_size", 26)
+		btn.pressed.connect(func():
+			gs.select_club(cid)
+			_rebuild_club_buttons()
+			_set_feedback("Выбран клуб: %s" % cname)
+			_refresh_view()
+		)
+		_club_bar.add_child(btn)
+
 func _ensure_action_buttons() -> void:
 	var host := _find_button_container()
 	if host == null:
@@ -75,9 +178,11 @@ func _apply_chunky_buttons() -> void:
 	for child in find_children("*", "Button", true, false):
 		if child is Button:
 			var btn := child as Button
-			btn.custom_minimum_size = Vector2(180, 110)
+			btn.custom_minimum_size = Vector2(maxf(btn.custom_minimum_size.x, 200.0), maxf(btn.custom_minimum_size.y, 110.0))
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn.add_theme_font_size_override("font_size", 32)
+			var cur_sz := btn.get_theme_font_size("font_size")
+			if cur_sz < 28:
+				btn.add_theme_font_size_override("font_size", 30)
 
 	if _status_label != null:
 		_status_label.add_theme_font_size_override("font_size", 30)
@@ -241,6 +346,7 @@ func _refresh_view() -> void:
 	var club = _active_club(gs)
 	var c_name := _get_str(club, "name", "Клуб")
 	var c_id := _get_str(club, "id", "")
+	var l_name := _get_str(club, "league_name", _get_str(club, "league_id", ""))
 	var budget := _get_int(club, "budget", 0)
 	var pts := _get_int(club, "points", 0)
 	var w := _get_int(club, "won", 0)
@@ -251,8 +357,8 @@ func _refresh_view() -> void:
 	var wk := int(gs.season_week) if "season_week" in gs else 1
 
 	if _status_label != null:
-		_status_label.text = "%s | Год: %d, День: %d (Нед. %d)\nБюджет: $%d | Очки: %d (%dВ-%dН-%dП)" % [
-			c_name, yr, day, wk, budget, pts, w, d, l
+		_status_label.text = "%s [%s] | Год: %d, День: %d (Нед. %d)\nБюджет: $%d | Очки: %d (%dВ-%dН-%dП)" % [
+			c_name, l_name, yr, day, wk, budget, pts, w, d, l
 		]
 
 	if _fixture_label != null:
@@ -316,6 +422,12 @@ func _active_club(gs: Node):
 		return gs.get_active_club()
 	return null
 
+func _find_main_vbox() -> Node:
+	for child in find_children("*", "VBoxContainer", true, false):
+		if child is VBoxContainer:
+			return child
+	return null
+
 func _find_label(names: Array) -> Label:
 	for n_name in names:
 		var found := find_child(str(n_name), true, false)
@@ -343,7 +455,7 @@ func _find_button(tokens: Array) -> Button:
 
 func _find_button_container() -> Node:
 	for child in find_children("*", "BoxContainer", true, false):
-		if child is VBoxContainer or child is HBoxContainer:
+		if (child is VBoxContainer or child is HBoxContainer) and child != _league_bar and child != _club_bar:
 			for sub in child.get_children():
 				if sub is Button:
 					return child
