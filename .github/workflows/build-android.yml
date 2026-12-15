@@ -2,17 +2,12 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-    env:
-      GODOT_VERSION: "4.3"
-      GODOT_RELEASE: "stable"
-      ANDROID_SDK_ROOT: "/usr/local/lib/android/sdk"
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -20,92 +15,67 @@ jobs:
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
-          java-version: "17"
+          distribution: temurin
+          java-version: 17
 
       - name: Install Android SDK components
         run: |
-          mkdir -p "${ANDROID_SDK_ROOT}/cmdline-tools"
-          curl -sSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o cmdline-tools.zip
-          unzip -q cmdline-tools.zip -d "${ANDROID_SDK_ROOT}/cmdline-tools"
-          mv "${ANDROID_SDK_ROOT}/cmdline-tools/cmdline-tools" "${ANDROID_SDK_ROOT}/cmdline-tools/latest"
-          yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;34.0.0"
+          mkdir -p android-sdk/cmdline-tools
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
+          unzip -q cmdline-tools.zip -d android-sdk/cmdline-tools
+          mv android-sdk/cmdline-tools/cmdline-tools android-sdk/cmdline-tools/latest
+          rm -f cmdline-tools.zip
+          yes | android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=android-sdk --licenses >/dev/null
+          android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=android-sdk "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Download Godot and Android Export Templates
         run: |
-          BASE_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}"
-          curl -sSL "${BASE_URL}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64.zip" -o godot.zip
-          unzip -q godot.zip
-          mv "Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64" /usr/local/bin/godot
+          mkdir -p godot /root/.local/share/godot/templates/4.3.stable.official
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o godot.zip
+          unzip -q godot.zip -d godot
+          mv godot/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
           chmod +x /usr/local/bin/godot
+          rm -rf godot godot.zip
 
-          curl -sSL "${BASE_URL}/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_export_templates.tpz" -o templates.tpz
-          mkdir -p "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}"
-          unzip -q templates.tpz -d tmp_templates
-          mv tmp_templates/templates/* "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}/"
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o templates.tpz
+          unzip -q templates.tpz -d templates_tmp
+          mv templates_tmp/templates/* /root/.local/share/godot/templates/4.3.stable.official/
+          rm -rf templates.tpz templates_tmp
 
       - name: Configure Android SDK path and keystore for debug APK
         run: |
-          mkdir -p "${HOME}/.config/godot"
-          cat <<EOF > "${HOME}/.config/godot/editor_settings-4.3.cfg"
-          [export/android]
-          android_sdk_path="${ANDROID_SDK_ROOT}"
+          mkdir -p /root/.config/godot /root/.android
+          keytool -genkeypair -v -keystore /root/.android/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          python3 - <<'PY'
+          from pathlib import Path
+          cfg = Path("export_presets.cfg")
+          text = cfg.read_text(encoding="utf-8")
+          text = text.replace('keystore/debug=""', 'keystore/debug="/root/.android/debug.keystore"')
+          text = text.replace('keystore/debug_user=""', 'keystore/debug_user="androiddebugkey"')
+          text = text.replace('keystore/debug_password=""', 'keystore/debug_password="android"')
+          cfg.write_text(text, encoding="utf-8")
+          PY
+          cat <<EOF > /root/.config/godot/editor_settings-4.3.tres
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${GITHUB_WORKSPACE}/android-sdk"
+          export/android/debug_keystore = "/root/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
           EOF
-
-          keytool -genkeypair -v \
-            -keystore "${HOME}/debug.keystore" \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Football Empire Dev,O=FootballEmpire,C=RU"
-
-          if [ ! -f "export_presets.cfg" ]; then
-            cat <<EOF > export_presets.cfg
-          [preset.0]
-
-          name="Android"
-          platform="Android"
-          runnable=true
-          export_filter="all_resources"
-          include_filter=""
-          exclude_filter=""
-          export_path="build/FootballEmpire.apk"
-          encryption_include_filters=""
-          encryption_exclude_filters=""
-          encrypt_pck=false
-          encrypt_directory=false
-
-          [preset.0.options]
-
-          custom_template/debug=""
-          custom_template/release=""
-          package/unique_name="com.footballempire.game"
-          package/name="Football Empire"
-          version/code=1
-          version/name="0.1.0"
-          architectures/arm64-v8a=true
-          architectures/armeabi-v7a=true
-          keystore/debug="${HOME}/debug.keystore"
-          keystore/debug_user="androiddebugkey"
-          keystore/debug_password="android"
-          EOF
-          fi
 
       - name: Export Android APK
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/FootballEmpire.apk
+          godot --headless --export-debug "Android" build/FootballEmpire.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FootballEmpire-Android-APK
+          name: football-empire-android-apk
           path: build/FootballEmpire.apk
           
