@@ -22,12 +22,13 @@ GameState="*res://scripts/autoload/GameState.gd"
 SaveSystem="*res://scripts/autoload/SaveSystem.gd"
 WorldSim="*res://scripts/autoload/WorldSim.gd"
 EconomySim="*res://scripts/autoload/EconomySim.gd"
+ScheduleSystem="*res://scripts/autoload/ScheduleSystem.gd"
 
 [display]
 
 window/size/viewport_width=1080
 window/size/viewport_height=1920
-window/handheld/orientation=1
+window/handheld/orientation=0
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
