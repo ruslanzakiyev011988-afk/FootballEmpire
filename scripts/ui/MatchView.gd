@@ -21,6 +21,7 @@ var _back_btn: Button
 func _ready() -> void:
 	_bind_ui()
 	_init_match()
+	_apply_chunky_ui()
 	_refresh_ui()
 
 func _bind_ui() -> void:
@@ -55,6 +56,19 @@ func _bind_ui() -> void:
 		_advice_btn.pressed.connect(_on_advice_pressed)
 	if _back_btn and not _back_btn.pressed.is_connected(_on_back_to_club_pressed):
 		_back_btn.pressed.connect(_on_back_to_club_pressed)
+
+func _apply_chunky_ui() -> void:
+	for child in find_children("*", "Button", true, false):
+		if child is Button:
+			var btn := child as Button
+			btn.custom_minimum_size = Vector2(200, 115)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.add_theme_font_size_override("font_size", 32)
+
+	if _title_label != null:
+		_title_label.add_theme_font_size_override("font_size", 32)
+	if _log_label != null:
+		_log_label.add_theme_font_size_override("normal_font_size", 28)
 
 func _init_match() -> void:
 	minute = 0
@@ -135,8 +149,8 @@ func _on_back_to_club_pressed() -> void:
 func _simulate_minute() -> void:
 	var gs := get_node_or_null("/root/GameState")
 	var my_club = gs.get_active_club() if (gs and gs.has_method("get_active_club")) else null
-	var my_ovr := _get_team_ovr(gs, _get_id(my_club, ""), _get_int(my_club, "reputation", 60))
-	var opp_ovr := _get_int(opponent_club, "reputation", 60) + 10
+	var my_ovr := _get_team_ovr(gs, _get_id(my_club, ""), _get_int(my_club, "reputation", 70))
+	var opp_ovr := _get_int(opponent_club, "reputation", 70) + 6
 
 	var attack_mod := 1.0
 	var defense_mod := 1.0
@@ -181,7 +195,7 @@ func _finish_and_apply_result() -> void:
 			_add_int(my_club, "budget", 250000)
 		elif home_goals < away_goals:
 			_add_int(my_club, "lost", 1)
-			_add_int(my_club, "budget", 50000)
+			_add_int(my_club, "budget", 60000)
 		else:
 			_add_int(my_club, "drawn", 1)
 			_add_int(my_club, "points", 1)
@@ -253,130 +267,4 @@ func _refresh_ui() -> void:
 func _pick_opponent(gs: Node, my_club):
 	var my_id := _get_id(my_club, "")
 	var sched := get_node_or_null("/root/ScheduleSystem")
-	if sched != null and sched.has_method("get_next_fixture_for_club") and gs and "clubs" in gs and gs.clubs is Dictionary:
-		var fx: Dictionary = sched.get_next_fixture_for_club(my_id)
-		if not fx.is_empty():
-			var hid := str(fx.get("home_id", ""))
-			var aid := str(fx.get("away_id", ""))
-			var opp_id := aid if hid == my_id else hid
-			if gs.clubs.has(opp_id) and gs.clubs[opp_id] != null:
-				return gs.clubs[opp_id]
-
-	if gs and "clubs" in gs and gs.clubs is Dictionary:
-		var candidates: Array = []
-		for k in gs.clubs.keys():
-			var c = gs.clubs[k]
-			if c != null and _get_id(c, str(k)) != my_id:
-				candidates.append(c)
-		if not candidates.is_empty():
-			return candidates[randi() % candidates.size()]
-	return {"id": "rival_fc", "name": "Соперник ФК", "reputation": 65}
-
-func _get_club_players(gs: Node, club_id: String) -> Array:
-	var res: Array = []
-	if gs == null or not ("players" in gs) or not (gs.players is Dictionary):
-		return res
-	for k in gs.players.keys():
-		var p = gs.players[k]
-		if p != null and _get_str(p, "club_id", "") == club_id and not _get_bool(p, "retired", false):
-			res.append(p)
-	return res
-
-func _get_team_ovr(gs: Node, club_id: String, fallback: int) -> int:
-	var squad := _get_club_players(gs, club_id)
-	if squad.is_empty():
-		return fallback
-	var total := 0
-	for p in squad:
-		total += _get_int(p, "overall", fallback)
-	return int(round(float(total) / float(squad.size())))
-
-func _pick_scorer(gs: Node, club_id: String) -> String:
-	var squad := _get_club_players(gs, club_id)
-	if squad.is_empty():
-		return "Форвард"
-	var attackers: Array = []
-	for p in squad:
-		var pos := _get_str(p, "position", "")
-		if pos in ["ST", "LW", "RW", "CAM", "CM"]:
-			attackers.append(p)
-	var pool := attackers if not attackers.is_empty() else squad
-	return _get_name(pool[randi() % pool.size()], "Игрок")
-
-func _find_label(paths: Array) -> Label:
-	for p in paths:
-		var n := find_child(str(p), true, false)
-		if n is Label:
-			return n
-	for n in find_children("*", "Label", true, false):
-		if n is Label:
-			return n
-	return null
-
-func _find_richtext(paths: Array) -> RichTextLabel:
-	for p in paths:
-		var n := find_child(str(p), true, false)
-		if n is RichTextLabel:
-			return n
-	for n in find_children("*", "RichTextLabel", true, false):
-		if n is RichTextLabel:
-			return n
-	return null
-
-func _find_button(tokens: Array) -> Button:
-	for b in find_children("*", "Button", true, false):
-		if b is Button:
-			var b_text := b.text.strip_edges().to_lower()
-			var b_name := String(b.name).to_lower()
-			for t in tokens:
-				var tl := str(t).to_lower()
-				if tl in b_text or tl in b_name:
-					return b
-	return null
-
-func _get_id(item, fallback: String) -> String:
-	return _get_str(item, "id", fallback)
-
-func _get_name(item, fallback: String) -> String:
-	return _get_str(item, "name", fallback)
-
-func _get_str(item, key: String, fallback: String) -> String:
-	if item is Dictionary:
-		return str(item.get(key, fallback))
-	if item is Object:
-		for prop in item.get_property_list():
-			if str(prop.get("name", "")) == key:
-				var v = item.get(key)
-				return str(v) if v != null else fallback
-	return fallback
-
-func _get_int(item, key: String, fallback: int) -> int:
-	if item is Dictionary:
-		return int(item.get(key, fallback))
-	if item is Object:
-		for prop in item.get_property_list():
-			if str(prop.get("name", "")) == key:
-				var v = item.get(key)
-				return int(v) if v != null else fallback
-	return fallback
-
-func _get_bool(item, key: String, fallback: bool) -> bool:
-	if item is Dictionary:
-		return bool(item.get(key, fallback))
-	if item is Object:
-		for prop in item.get_property_list():
-			if str(prop.get("name", "")) == key:
-				var v = item.get(key)
-				return bool(v) if v != null else fallback
-	return fallback
-
-func _add_int(item, key: String, delta: int) -> void:
-	var cur := _get_int(item, key, 0)
-	var next_v := cur + delta
-	if item is Dictionary:
-		item[key] = next_v
-	elif item is Object:
-		for prop in item.get_property_list():
-			if str(prop.get("name", "")) == key:
-				item.set(key, next_v)
-				return
+	if sched != null and sched.has_method("get_next_fixture_for_club") and gs and "clubs" in gs and gs
