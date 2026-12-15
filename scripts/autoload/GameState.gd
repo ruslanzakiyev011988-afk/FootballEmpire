@@ -581,4 +581,72 @@ func play_next_match(detailed: bool = false, tactic: String = "balanced") -> Dic
 	}
 	last_match_report = report
 
-	my_club["played"] = int(my_club.g
+		my_club["played"] = int(my_club.get("played", 0)) + 1
+	my_club["goals_for"] = int(my_club.get("goals_for", 0)) + hg
+	my_club["goals_against"] = int(my_club.get("goals_against", 0)) + ag
+
+	if clubs.has(opp_id) and clubs[opp_id] is Dictionary:
+		var opp_ref: Dictionary = clubs[opp_id]
+		opp_ref["played"] = int(opp_ref.get("played", 0)) + 1
+		opp_ref["goals_for"] = int(opp_ref.get("goals_for", 0)) + ag
+		opp_ref["goals_against"] = int(opp_ref.get("goals_against", 0)) + hg
+
+	if hg > ag:
+		my_club["won"] = int(my_club.get("won", 0)) + 1
+		my_club["points"] = int(my_club.get("points", 0)) + 3
+		my_club["budget"] = int(my_club.get("budget", 0)) + 300000
+		if clubs.has(opp_id) and clubs[opp_id] is Dictionary:
+			clubs[opp_id]["lost"] = int(clubs[opp_id].get("lost", 0)) + 1
+	elif hg < ag:
+		if clubs.has(opp_id) and clubs[opp_id] is Dictionary:
+			clubs[opp_id]["won"] = int(clubs[opp_id].get("won", 0)) + 1
+			clubs[opp_id]["points"] = int(clubs[opp_id].get("points", 0)) + 3
+		my_club["lost"] = int(my_club.get("lost", 0)) + 1
+		my_club["budget"] = int(my_club.get("budget", 0)) + 75000
+	else:
+		my_club["drawn"] = int(my_club.get("drawn", 0)) + 1
+		my_club["points"] = int(my_club.get("points", 0)) + 1
+		if clubs.has(opp_id) and clubs[opp_id] is Dictionary:
+			clubs[opp_id]["drawn"] = int(clubs[opp_id].get("drawn", 0)) + 1
+			clubs[opp_id]["points"] = int(clubs[opp_id].get("points", 0)) + 1
+		my_club["budget"] = int(my_club.get("budget", 0)) + 140000
+
+	advance_days(7)
+	emit_signal("state_changed")
+	return report
+
+func _get_team_ovr(club_id: String, fallback: int) -> int:
+	var roster := get_club_players(club_id, false)
+	if roster.is_empty():
+		return fallback
+	var total := 0
+	for p in roster:
+		total += int(p.get("overall", fallback))
+	return int(round(float(total) / float(roster.size())))
+
+func _pick_opponent(my_club: Dictionary) -> Dictionary:
+	var my_id := str(my_club.get("id", ""))
+	var my_league := str(my_club.get("league_id", ""))
+	var sched := get_node_or_null("/root/ScheduleSystem")
+	if sched != null and sched.has_method("get_next_fixture_for_club"):
+		var fx: Dictionary = sched.get_next_fixture_for_club(my_id)
+		if not fx.is_empty():
+			var hid := str(fx.get("home_id", ""))
+			var aid := str(fx.get("away_id", ""))
+			var opp_id := aid if hid == my_id else hid
+			if clubs.has(opp_id) and clubs[opp_id] is Dictionary:
+				return clubs[opp_id]
+
+	var league_peers := get_clubs_for_league(my_league)
+	for peer in league_peers:
+		if peer is Dictionary and str(peer.get("id", "")) != my_id:
+			return peer
+
+	for c_id in clubs.keys():
+		if str(c_id) != my_id and clubs[c_id] is Dictionary:
+			return clubs[c_id]
+	return {
+		"id": "rival_fc",
+		"name": "Rival FC",
+		"reputation": int(my_club.get("reputation", 70))
+	}
