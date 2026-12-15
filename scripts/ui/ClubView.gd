@@ -19,6 +19,7 @@ var _transfer_btn: Button
 func _ready() -> void:
 	_bind_nodes()
 	_connect_signals()
+	_apply_chunky_buttons()
 	_refresh_view()
 
 func _bind_nodes() -> void:
@@ -58,23 +59,34 @@ func _ensure_action_buttons() -> void:
 	if _academy_btn == null:
 		_academy_btn = Button.new()
 		_academy_btn.text = "Академия"
-		_academy_btn.custom_minimum_size = Vector2(0, 72)
-		_academy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		host.add_child(_academy_btn)
 
 	if _train_btn == null:
 		_train_btn = Button.new()
 		_train_btn.text = "Тренировка"
-		_train_btn.custom_minimum_size = Vector2(0, 72)
-		_train_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		host.add_child(_train_btn)
 
 	if _transfer_btn == null:
 		_transfer_btn = Button.new()
 		_transfer_btn.text = "Трансфер"
-		_transfer_btn.custom_minimum_size = Vector2(0, 72)
-		_transfer_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		host.add_child(_transfer_btn)
+
+func _apply_chunky_buttons() -> void:
+	for child in find_children("*", "Button", true, false):
+		if child is Button:
+			var btn := child as Button
+			btn.custom_minimum_size = Vector2(180, 110)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.add_theme_font_size_override("font_size", 32)
+
+	if _status_label != null:
+		_status_label.add_theme_font_size_override("font_size", 30)
+	if _fixture_label != null:
+		_fixture_label.add_theme_font_size_override("font_size", 28)
+	if _feedback_label != null:
+		_feedback_label.add_theme_font_size_override("font_size", 28)
+	if _squad_list != null:
+		_squad_list.add_theme_font_size_override("normal_font_size", 26)
 
 func _connect_signals() -> void:
 	var gs := _gs()
@@ -92,7 +104,7 @@ func _connect_signals() -> void:
 	if _academy_btn and not _academy_btn.pressed.is_connected(_on_academy_pressed):
 		_academy_btn.pressed.connect(_on_academy_pressed)
 	if _train_btn and not _train_btn.pressed.is_connected(_on_train_pressed):
-		_train_btn.pressed.is_connected(_on_train_pressed)
+		_train_btn.pressed.connect(_on_train_pressed)
 	if _transfer_btn and not _transfer_btn.pressed.is_connected(_on_transfer_pressed):
 		_transfer_btn.pressed.connect(_on_transfer_pressed)
 
@@ -244,8 +256,7 @@ func _refresh_view() -> void:
 		]
 
 	if _fixture_label != null:
-		var fx_text := _build_fixture_summary(gs, c_id)
-		_fixture_label.text = fx_text
+		_fixture_label.text = _build_fixture_summary(gs, c_id)
 
 	if _squad_list != null:
 		var roster: Array = gs.get_club_players(c_id, true) if gs.has_method("get_club_players") else []
