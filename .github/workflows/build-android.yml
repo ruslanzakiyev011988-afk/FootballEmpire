@@ -30,17 +30,23 @@ jobs:
 
       - name: Download Godot and Android Export Templates
         run: |
-          mkdir -p godot "$HOME/.local/share/godot/templates/4.3.stable.official"
+          TPL_DIR="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p godot templates_tmp "$TPL_DIR"
+
           curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o godot.zip
           unzip -q godot.zip -d godot
           mv godot/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
           chmod +x /usr/local/bin/godot
-          rm -rf godot godot.zip
 
           curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o templates.tpz
           unzip -q templates.tpz -d templates_tmp
-          mv templates_tmp/templates/* "$HOME/.local/share/godot/templates/4.3.stable.official/"
-          rm -rf templates.tpz templates_tmp
+          if [ -d "templates_tmp/templates" ]; then
+            cp -r templates_tmp/templates/* "$TPL_DIR/"
+          else
+            cp -r templates_tmp/* "$TPL_DIR/"
+          fi
+          ls -la "$TPL_DIR"
+          rm -rf godot godot.zip templates.tpz templates_tmp
 
       - name: Configure Android SDK path and keystore for debug APK
         run: |
