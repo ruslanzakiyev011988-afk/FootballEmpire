@@ -2,7 +2,7 @@ extends Node
 
 signal state_changed
 
-var mode: String = "club_owner" # "club_owner" или "manager"
+var mode: String = "club_owner"
 var coach_name: String = "Главный тренер"
 var active_club_id: String = "real_madrid"
 var current_year: int = 2026
@@ -55,6 +55,7 @@ func load_seed_data() -> void:
 	if not clubs.has(active_club_id) and not clubs.is_empty():
 		active_club_id = str(clubs.keys()[0])
 
+	_rebuild_schedule()
 	emit_signal("state_changed")
 
 func _read_json(path: String) -> Dictionary:
@@ -63,8 +64,7 @@ func _read_json(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {}
-	var text := file.get_as_text()
-	var parsed = JSON.parse_string(text)
+	var parsed = JSON.parse_string(file.get_as_text())
 	return parsed if parsed is Dictionary else {}
 
 func get_active_club():
@@ -113,6 +113,7 @@ func start_new_career(p_mode: String, p_coach_name: String, club_id: String) -> 
 	current_day = 1
 	season_week = 1
 	last_match_report.clear()
+	_rebuild_schedule()
 	emit_signal("state_changed")
 
 func create_and_select_custom_club(
@@ -152,6 +153,7 @@ func create_and_select_custom_club(
 			players[pid] = p
 
 	active_club_id = cid
+	_rebuild_schedule()
 	emit_signal("state_changed")
 	return club
 
@@ -162,11 +164,29 @@ func advance_days(days: int = 1) -> void:
 		if current_day % 7 == 0:
 			season_week += 1
 			EconomySim.process_weekly_finances(self)
+			_run_due_matches()
 		if current_day > 365:
 			current_day = 1
 			current_year += 1
 			WorldSim.advance_world_year(self)
+			_rebuild_schedule()
 	emit_signal("state_changed")
+
+func _rebuild_schedule() -> void:
+	if has_node("/root/ScheduleSystem"):
+		get_node("/root/ScheduleSystem").generate_season_schedule(self)
+
+func _run_due_matches() -> void:
+	if not has_node("/root/ScheduleSystem"):
+		return
+	var sched := get_node("/root/ScheduleSystem")
+	var played_list: Array = sched.simulate_due_fixtures(self, season_week)
+	for fx in played_list:
+		if fx is Dictionary:
+			var hid := str(fx.get("home_id", ""))
+			var aid := str(fx.get("away_id", ""))
+			if hid == active_club_id or aid == active_club_id:
+				last_match_report = fx
 
 func play_next_match(detailed: bool = false) -> Dictionary:
 	var my_club = get_active_club()
@@ -207,6 +227,15 @@ func play_next_match(detailed: bool = false) -> Dictionary:
 
 func _pick_opponent(my_club):
 	var my_id := _read_str(my_club, "id", "")
+	if has_node("/root/ScheduleSystem"):
+		var fx: Dictionary = get_node("/root/ScheduleSystem").get_next_fixture_for_club(my_id)
+		if not fx.is_empty():
+			var hid := str(fx.get("home_id", ""))
+			var aid := str(fx.get("away_id", ""))
+			var opp_id := aid if hid == my_id else hid
+			if clubs.has(opp_id) and clubs[opp_id] != null:
+				return clubs[opp_id]
+
 	var my_rep := _read_int(my_club, "reputation", 60)
 	for c_id in clubs.keys():
 		if str(c_id) != my_id and clubs[c_id] != null:
