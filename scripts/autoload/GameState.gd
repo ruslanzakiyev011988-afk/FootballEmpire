@@ -120,7 +120,7 @@ func load_seed_data() -> void:
 	else:
 		for item in loaded_leagues:
 			if item is Dictionary:
-				var l_copy := item.duplicate(true)
+				var l_copy: Dictionary = item.duplicate(true)
 				if not l_copy.has("club_count"):
 					l_copy["club_count"] = 18
 				leagues.append(l_copy)
@@ -299,7 +299,7 @@ func recruit_academy_player() -> Dictionary:
 	var pot := clampi(ovr + lvl * 4 + randi_range(6, 14), ovr, 96)
 	var pid := "acad_%s_%d" % [cid, Time.get_ticks_msec()]
 	var p_name := make_player_name(randi_range(2000, 99999))
-	var pos := ["GK", "CB", "LB", "RB", "CDM", "CM", "LW", "RW", "ST"][randi() % 9]
+	var pos: String = str(["GK", "CB", "LB", "RB", "CDM", "CM", "LW", "RW", "ST"][randi() % 9])
 
 	players[pid] = {
 		"id": pid,
@@ -321,7 +321,6 @@ func recruit_academy_player() -> Dictionary:
 			p_name, pos, ovr, pot, str(club.get("name", "Клуб"))
 		]
 	}
-
 func run_club_training() -> Dictionary:
 	var club: Dictionary = get_active_club()
 	var cid := str(club.get("id", ""))
