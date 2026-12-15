@@ -30,7 +30,7 @@ jobs:
 
       - name: Download Godot and Android Export Templates
         run: |
-          mkdir -p godot /root/.local/share/godot/templates/4.3.stable.official
+          mkdir -p godot "$HOME/.local/share/godot/templates/4.3.stable.official"
           curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o godot.zip
           unzip -q godot.zip -d godot
           mv godot/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
@@ -39,31 +39,33 @@ jobs:
 
           curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o templates.tpz
           unzip -q templates.tpz -d templates_tmp
-          mv templates_tmp/templates/* /root/.local/share/godot/templates/4.3.stable.official/
+          mv templates_tmp/templates/* "$HOME/.local/share/godot/templates/4.3.stable.official/"
           rm -rf templates.tpz templates_tmp
 
       - name: Configure Android SDK path and keystore for debug APK
         run: |
-          mkdir -p /root/.config/godot /root/.android
-          keytool -genkeypair -v -keystore /root/.android/debug.keystore \
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
             -storepass android -alias androiddebugkey -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
           python3 - <<'PY'
+          import os
           from pathlib import Path
+          home = os.environ["HOME"]
           cfg = Path("export_presets.cfg")
           text = cfg.read_text(encoding="utf-8")
-          text = text.replace('keystore/debug=""', 'keystore/debug="/root/.android/debug.keystore"')
+          text = text.replace('keystore/debug=""', f'keystore/debug="{home}/.android/debug.keystore"')
           text = text.replace('keystore/debug_user=""', 'keystore/debug_user="androiddebugkey"')
           text = text.replace('keystore/debug_password=""', 'keystore/debug_password="android"')
           cfg.write_text(text, encoding="utf-8")
           PY
-          cat <<EOF > /root/.config/godot/editor_settings-4.3.tres
+          cat <<EOF > "$HOME/.config/godot/editor_settings-4.3.tres"
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
           export/android/android_sdk_path = "${GITHUB_WORKSPACE}/android-sdk"
-          export/android/debug_keystore = "/root/.android/debug.keystore"
+          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
