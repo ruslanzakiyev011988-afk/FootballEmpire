@@ -19,7 +19,8 @@ func save_game(game_state: Node) -> bool:
 		"season_week": int(game_state.season_week) if "season_week" in game_state else 1,
 		"leagues": game_state.leagues if ("leagues" in game_state and game_state.leagues is Array) else [],
 		"clubs": game_state.clubs if ("clubs" in game_state and game_state.clubs is Dictionary) else {},
-		"players": game_state.players if ("players" in game_state and game_state.players is Dictionary) else {}
+		"players": game_state.players if ("players" in game_state and game_state.players is Dictionary) else {},
+		"transfer_market": game_state.transfer_market if ("transfer_market" in game_state and game_state.transfer_market is Array) else []
 	}
 
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -60,7 +61,11 @@ func load_game(game_state: Node) -> bool:
 		game_state.clubs = parsed["clubs"].duplicate(true)
 	if parsed.has("players") and parsed["players"] is Dictionary and not parsed["players"].is_empty() and "players" in game_state:
 		game_state.players = parsed["players"].duplicate(true)
+	if parsed.has("transfer_market") and parsed["transfer_market"] is Array and "transfer_market" in game_state:
+		game_state.transfer_market = parsed["transfer_market"].duplicate(true)
 
+	if game_state.has_method("ensure_world_ready"):
+		game_state.ensure_world_ready(false)
 	if game_state.has_signal("state_changed"):
 		game_state.emit_signal("state_changed")
 	return true
