@@ -44,7 +44,8 @@ func _refresh_ui() -> void:
 
 	if squad_list:
 		squad_list.clear()
-		var players: Array = GameState.get_club_players(club.id, true) if GameState.has_method("get_club_players") else []
+		var cid := str(club.get("id") if club is Dictionary else club.id)
+		var players: Array = GameState.get_club_players(cid, true) if GameState.has_method("get_club_players") else []
 		for p in players:
 			if p == null:
 				continue
