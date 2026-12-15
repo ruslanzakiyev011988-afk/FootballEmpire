@@ -1,0 +1,65 @@
+{
+  "players": [
+    {
+      "id": "ferland_mendy",
+      "name": "Ferland Mendy",
+      "age": 31,
+      "nationality": "FRA",
+      "club_id": "real_madrid",
+      "position": "LB",
+      "overall": 82,
+      "potential": 84,
+      "morale": 75,
+      "form": 74,
+      "wage": 180000,
+      "market_value": 16000000,
+      "attributes": { "pace": 87, "finishing": 52, "passing": 77, "defending": 81, "stamina": 82 }
+    },
+    {
+      "id": "andriy_lunin",
+      "name": "Andriy Lunin",
+      "age": 27,
+      "nationality": "UKR",
+      "club_id": "real_madrid",
+      "position": "GK",
+      "overall": 81,
+      "potential": 85,
+      "morale": 76,
+      "form": 78,
+      "wage": 95000,
+      "market_value": 22000000,
+      "attributes": { "pace": 50, "finishing": 15, "passing": 72, "defending": 82, "stamina": 76 }
+    },
+    {
+      "id": "brahim_diaz",
+      "name": "Brahim Díaz",
+      "age": 27,
+      "nationality": "MAR",
+      "club_id": "real_madrid",
+      "position": "RW",
+      "overall": 82,
+      "potential": 86,
+      "morale": 80,
+      "form": 79,
+      "wage": 110000,
+      "market_value": 35000000,
+      "attributes": { "pace": 85, "finishing": 78, "passing": 82, "defending": 45, "stamina": 77 }
+    },
+    {
+      "id": "youth_prospect_12",
+      "name": "Mateo Navarro",
+      "age": 12,
+      "nationality": "ESP",
+      "club_id": "real_madrid",
+      "position": "CM",
+      "overall": 44,
+      "potential": 88,
+      "morale": 85,
+      "form": 70,
+      "wage": 500,
+      "market_value": 250000,
+      "is_academy": true,
+      "attributes": { "pace": 55, "finishing": 42, "passing": 48, "defending": 40, "stamina": 52 }
+    }
+  ]
+}
