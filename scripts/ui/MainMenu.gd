@@ -1,6 +1,15 @@
 extends Control
 
-const CLUB_SCENE_PATH := "res://scenes/ClubView.tscn"
+const CLUB_SCENE_PATHS := [
+	"res://scenes/ClubView.tscn",
+	"res://Scenes/ClubView.tscn",
+	"res://ClubView.tscn"
+]
+const BG_IMAGE_PATHS := [
+	"res://assets/bg_stadium.png",
+	"res://assets/bg_stadium.jpg",
+	"res://assets/bg_stadium.webp"
+]
 
 var _root_vbox: VBoxContainer
 var _status_label: Label
@@ -9,18 +18,46 @@ var _mode_option: OptionButton
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("ensure_world_ready"):
+		gs.ensure_world_ready(false)
 	_build_menu_ui()
 	_refresh_menu_status()
+
+func _load_bg_texture() -> Texture2D:
+	for p in BG_IMAGE_PATHS:
+		var path_str := str(p)
+		if ResourceLoader.exists(path_str):
+			var res = ResourceLoader.load(path_str)
+			if res is Texture2D:
+				return res
+	return null
 
 func _build_menu_ui() -> void:
 	for child in get_children():
 		child.visible = false
 
-	var bg := ColorRect.new()
-	bg.color = Color(0.06, 0.08, 0.12, 1.0)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(bg)
+	var base_bg := ColorRect.new()
+	base_bg.color = Color(0.05, 0.08, 0.12, 1.0)
+	base_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base_bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(base_bg)
+
+	var tex := _load_bg_texture()
+	if tex != null:
+		var bg_tex := TextureRect.new()
+		bg_tex.texture = tex
+		bg_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bg_tex)
+
+	var scrim := ColorRect.new()
+	scrim.color = Color(0.04, 0.07, 0.11, 0.70)
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(scrim)
 
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -37,10 +74,10 @@ func _build_menu_ui() -> void:
 	scroll.add_child(_root_vbox)
 
 	var title := Label.new()
-	title.text = "FOOTBALL EMPIRE"
+	title.text = "FOOTBALL EMPIRE  v0.2.0"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_color_override("font_color", Color(0.98, 0.84, 0.32, 1.0))
-	title.add_theme_font_size_override("font_size", 52)
+	title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34, 1.0))
+	title.add_theme_font_size_override("font_size", 50)
 	_root_vbox.add_child(title)
 
 	_status_label = Label.new()
@@ -58,7 +95,7 @@ func _build_menu_ui() -> void:
 
 	_coach_input = LineEdit.new()
 	_coach_input.text = "Главный тренер"
-	_coach_input.custom_minimum_size = Vector2(0, 110)
+	_coach_input.custom_minimum_size = Vector2(0, 112)
 	_coach_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_coach_input.add_theme_font_size_override("font_size", 34)
 	_root_vbox.add_child(_coach_input)
@@ -77,12 +114,22 @@ func _build_menu_ui() -> void:
 	_mode_option.add_item("Главный тренер (Manager)", 1)
 	_root_vbox.add_child(_mode_option)
 
-	_root_vbox.add_child(_make_menu_btn("НОВАЯ КАРЬЕРА", Callable(self, "_on_new_career")))
-	_root_vbox.add_child(_make_menu_btn("ПРОДОЛЖИТЬ СОХРАНЕНИЕ", Callable(self, "_on_load_career")))
-	_root_vbox.add_child(_make_menu_btn("ОТКРЫТЬ КЛУБ И ЛИГИ", Callable(self, "_on_open_club")))
-	_root_vbox.add_child(_make_menu_btn("ПЕРЕЗАГРУЗИТЬ БАЗУ ЛИГ", Callable(self, "_on_reset_world")))
+	_root_vbox.add_child(_make_menu_btn("НОВАЯ КАРЬЕРА", Callable(self, "_on_new_career"), Color(0.14, 0.45, 0.24, 0.92)))
+	_root_vbox.add_child(_make_menu_btn("ПРОДОЛЖИТЬ СОХРАНЕНИЕ", Callable(self, "_on_load_career"), Color(0.14, 0.28, 0.48, 0.92)))
+	_root_vbox.add_child(_make_menu_btn("ОТКРЫТЬ КЛУБ И ЛИГИ", Callable(self, "_on_open_club"), Color(0.20, 0.24, 0.34, 0.92)))
+	_root_vbox.add_child(_make_menu_btn("ПЕРЕЗАГРУЗИТЬ БАЗУ ЛИГ", Callable(self, "_on_reset_world"), Color(0.30, 0.20, 0.14, 0.92)))
 
-func _make_menu_btn(caption: String, cb: Callable) -> Button:
+func _make_menu_btn(caption: String, cb: Callable, tint: Color) -> Button:
+	var style := StyleBoxFlat.new()
+	style.bg_color = tint
+	style.border_color = Color(0.95, 0.82, 0.36, 0.55)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(16)
+	style.set_content_margin_all(18)
+
+	var hover := style.duplicate()
+	hover.bg_color = tint.lightened(0.12)
+
 	var btn := Button.new()
 	btn.text = caption
 	btn.disabled = false
@@ -91,6 +138,9 @@ func _make_menu_btn(caption: String, cb: Callable) -> Button:
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(0, 145)
 	btn.add_theme_font_size_override("font_size", 40)
+	btn.add_theme_stylebox_override("normal", style)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
 	btn.pressed.connect(cb)
 	return btn
 
@@ -155,7 +205,10 @@ func _on_reset_world() -> void:
 	_status_label.text = "Мир лиг и клубов пересоздан!"
 
 func _go_to_club() -> void:
-	if ResourceLoader.exists(CLUB_SCENE_PATH):
-		get_tree().change_scene_to_file(CLUB_SCENE_PATH)
-	else:
-		_status_label.text = "Сцена %s не найдена!" % CLUB_SCENE_PATH
+	for p in CLUB_SCENE_PATHS:
+		var path_str := str(p)
+		if ResourceLoader.exists(path_str):
+			var err := get_tree().change_scene_to_file(path_str)
+			if err == OK:
+				return
+	_status_label.text = "Сцена клуба не найдена!"
