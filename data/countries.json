@@ -1,0 +1,14 @@
+{
+  "countries": [
+    { "id": "ESP", "name": "Испания", "confederation": "UEFA", "divisions_count": 4, "tier": 1 },
+    { "id": "ENG", "name": "Англия", "confederation": "UEFA", "divisions_count": 4, "tier": 1 },
+    { "id": "ITA", "name": "Италия", "confederation": "UEFA", "divisions_count": 4, "tier": 1 },
+    { "id": "GER", "name": "Германия", "confederation": "UEFA", "divisions_count": 4, "tier": 1 },
+    { "id": "FRA", "name": "Франция", "confederation": "UEFA", "divisions_count": 4, "tier": 1 },
+    { "id": "RUS", "name": "Россия", "confederation": "UEFA", "divisions_count": 2, "tier": 3 },
+    { "id": "AZE", "name": "Азербайджан", "confederation": "UEFA", "divisions_count": 2, "tier": 4 },
+    { "id": "TUR", "name": "Турция", "confederation": "UEFA", "divisions_count": 2, "tier": 3 },
+    { "id": "NED", "name": "Нидерланды", "confederation": "UEFA", "divisions_count": 2, "tier": 2 },
+    { "id": "CAN", "name": "Канада", "confederation": "CONCACAF", "divisions_count": 2, "tier": 4 }
+  ]
+}
