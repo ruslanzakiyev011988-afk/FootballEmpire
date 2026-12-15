@@ -8,7 +8,7 @@ extends Control
 @onready var menu_btn: Button = $VBox/ActionsRow/MenuBtn
 
 func _ready() -> void:
-	if not GameState.state_changed.is_connected(_refresh_ui):
+	if GameState.has_signal("state_changed") and not GameState.state_changed.is_connected(_refresh_ui):
 		GameState.state_changed.connect(_refresh_ui)
 	if play_match_btn:
 		play_match_btn.pressed.connect(_on_play_match_pressed)
@@ -21,37 +21,55 @@ func _ready() -> void:
 	_refresh_ui()
 
 func _refresh_ui() -> void:
-	var club := GameState.get_active_club()
+	var club = GameState.get_active_club() if GameState.has_method("get_active_club") else null
+	if club == null:
+		if club_info_label:
+			club_info_label.text = "Клуб не найден. Вернись в меню и начни карьеру."
+		if squad_list:
+			squad_list.clear()
+		return
+
 	if club_info_label:
 		club_info_label.text = "%s | Год: %d, День: %d (Нед. %d)\nБюджет: $%d | Очки: %d (%dВ-%dН-%dП)" % [
-			club.name,
-			GameState.current_year,
-			GameState.current_day,
-			GameState.season_week,
-			club.budget,
-			club.points,
-			club.won,
-			club.drawn,
-			club.lost
+			str(club.get("name") if club is Dictionary else club.name),
+			int(GameState.current_year),
+			int(GameState.current_day),
+			int(GameState.season_week),
+			int(club.get("budget") if club is Dictionary else club.budget),
+			int(club.get("points") if club is Dictionary else club.points),
+			int(club.get("won") if club is Dictionary else club.won),
+			int(club.get("drawn") if club is Dictionary else club.drawn),
+			int(club.get("lost") if club is Dictionary else club.lost)
 		]
 
 	if squad_list:
 		squad_list.clear()
-		var players := GameState.get_club_players(club.id, true)
+		var players: Array = GameState.get_club_players(club.id, true) if GameState.has_method("get_club_players") else []
 		for p in players:
-			var tag := "Академия" if p.is_academy else p.position
+			if p == null:
+				continue
+			var is_acad := bool(p.get("is_academy") if p is Dictionary else p.is_academy)
+			var pos := str(p.get("position") if p is Dictionary else p.position)
+			var tag := "Академия" if is_acad else pos
 			squad_list.add_item("%s (%d л.) | %s | OVR %d | $%d/нед" % [
-				p.full_name, p.age, tag, p.overall, p.wage
+				str(p.get("full_name") if p is Dictionary else p.full_name),
+				int(p.get("age") if p is Dictionary else p.age),
+				tag,
+				int(p.get("overall") if p is Dictionary else p.overall),
+				int(p.get("wage") if p is Dictionary else p.wage)
 			])
 
 func _on_play_match_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/MatchView.tscn")
 
 func _on_next_week_pressed() -> void:
-	GameState.advance_days(7)
+	if GameState.has_method("advance_days"):
+		GameState.advance_days(7)
+	_refresh_ui()
 
 func _on_save_pressed() -> void:
-	SaveSystem.save_game(GameState)
+	if SaveSystem.has_method("save_game"):
+		SaveSystem.save_game(GameState)
 	_refresh_ui()
 
 func _on_menu_pressed() -> void:
