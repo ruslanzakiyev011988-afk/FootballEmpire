@@ -2,6 +2,8 @@ extends Node
 
 signal state_changed
 
+const GAME_VERSION := "0.2.0"
+
 var mode: String = "club_owner"
 var coach_name: String = "Главный тренер"
 var active_league_id: String = "eng_1"
@@ -14,7 +16,26 @@ var countries: Array = []
 var leagues: Array = []
 var clubs: Dictionary = {}
 var players: Dictionary = {}
+var transfer_market: Array = []
 var last_match_report: Dictionary = {}
+
+const FIRST_NAMES := [
+	"Александр", "Дмитрий", "Максим", "Артём", "Иван", "Михаил", "Даниил", "Кирилл", "Егор", "Роман",
+	"Лиам", "Ноа", "Оливер", "Гарри", "Джек", "Джордж", "Чарли", "Томас", "Джеймс", "Люк",
+	"Матео", "Лукас", "Давид", "Пабло", "Адриан", "Марк", "Хави", "Серхио", "Уго", "Лео",
+	"Лоренцо", "Маттео", "Алессандро", "Федерико", "Николо", "Давиде", "Симоне", "Андреа", "Томмазо", "Эдоардо",
+	"Элиас", "Тим", "Феликс", "Леон", "Максимилиан", "Юлиан", "Никлас", "Янник", "Флориан", "Кай",
+	"Рафаэль", "Бруну", "Жоау", "Диогу", "Педру", "Гонсалу", "Тьягу", "Кевин", "Энцо", "Паулу"
+]
+
+const LAST_NAMES := [
+	"Соколов", "Морозов", "Волков", "Алексеев", "Лебедев", "Семёнов", "Егоров", "Павлов", "Козлов", "Степанов",
+	"Смит", "Джонс", "Уильямс", "Браун", "Тейлор", "Дэвис", "Уилсон", "Эванс", "Томас", "Робертс",
+	"Гарсия", "Мартинес", "Родригес", "Лопес", "Санчес", "Перес", "Гомес", "Мартин", "Хименес", "Руис",
+	"Росси", "Руссо", "Феррари", "Эспозито", "Бианки", "Романо", "Коломбо", "Риччи", "Марино", "Греко",
+	"Мюллер", "Шмидт", "Шнайдер", "Фишер", "Вебер", "Майер", "Вагнер", "Беккер", "Хоффманн", "Шефер",
+	"Силва", "Сантос", "Феррейра", "Перейра", "Оливейра", "Кошта", "Родригеш", "Мартинш", "Алвеш", "Лопеш"
+]
 
 const DEFAULT_LEAGUES := [
 	{"id": "eng_1", "name": "Англия — Премьер-лига", "country_id": "england", "tier": 1, "club_count": 20},
@@ -39,17 +60,9 @@ const DEFAULT_LEAGUES := [
 
 	{"id": "fra_1", "name": "Франция — Лига 1", "country_id": "france", "tier": 1, "club_count": 18},
 	{"id": "fra_2", "name": "Франция — Лига 2", "country_id": "france", "tier": 2, "club_count": 18},
-	{"id": "fra_3", "name": "Франция — Насьональ", "country_id": "france", "tier": 3, "club_count": 18},
-
 	{"id": "por_1", "name": "Португалия — Примейра", "country_id": "portugal", "tier": 1, "club_count": 18},
-	{"id": "por_2", "name": "Португалия — Сегунда", "country_id": "portugal", "tier": 2, "club_count": 18},
-
 	{"id": "ned_1", "name": "Нидерланды — Эредивизи", "country_id": "netherlands", "tier": 1, "club_count": 18},
-	{"id": "ned_2", "name": "Нидерланды — Эрстедивизи", "country_id": "netherlands", "tier": 2, "club_count": 20},
-
 	{"id": "tur_1", "name": "Турция — Суперлига", "country_id": "turkey", "tier": 1, "club_count": 19},
-	{"id": "tur_2", "name": "Турция — 1. Лига", "country_id": "turkey", "tier": 2, "club_count": 20},
-
 	{"id": "sau_1", "name": "Саудовская Аравия — Про-лига", "country_id": "saudi_arabia", "tier": 1, "club_count": 18},
 	{"id": "bra_1", "name": "Бразилия — Серия А", "country_id": "brazil", "tier": 1, "club_count": 20},
 	{"id": "arg_1", "name": "Аргентина — Примера", "country_id": "argentina", "tier": 1, "club_count": 20},
@@ -76,35 +89,17 @@ const NAMED_CLUBS := {
 		"Осасуна", "Сельта", "Мальорка", "Хетафе", "Райо Вальекано",
 		"Алавес", "Эспаньол", "Лас-Пальмас", "Вальядолид", "Леганес"
 	],
-	"esp_2": [
-		"Гранада", "Альмерия", "Кадис", "Эльче", "Сарагоса",
-		"Спортинг Хихон", "Леванте", "Овьедо", "Расинг Сантандер", "Бургос",
-		"Тенерифе", "Эйбар", "Уэска", "Кордова", "Депортиво Ла-Корунья",
-		"Малага", "Кастельон", "Альбасете", "Мирандес", "Картахена"
-	],
 	"ita_1": [
 		"Интер", "Милан", "Ювентус", "Аталанта", "Болонья",
 		"Рома", "Наполи", "Фиорентина", "Лацио", "Торино",
 		"Дженоа", "Монца", "Верона", "Лечче", "Удинезе",
 		"Кальяри", "Эмполи", "Парма", "Комо", "Венеция"
 	],
-	"ita_2": [
-		"Сассуоло", "Салернитана", "Фрозиноне", "Кремонезе", "Палермо",
-		"Сампдория", "Бари", "Читтаделла", "Модена", "Зюдтироль",
-		"Реджана", "Козенца", "Специя", "Катандзаро", "Пиза",
-		"Мантова", "Чезена", "Каррарезе", "Брешиа", "Юве Стабия"
-	],
 	"ger_1": [
 		"Байер Леверкузен", "Бавария", "Штутгарт", "РБ Лейпциг", "Боруссия Дортмунд",
 		"Айнтрахт Франкфурт", "Хоффенхайм", "Хайденхайм", "Вердер", "Фрайбург",
 		"Аугсбург", "Вольфсбург", "Майнц 05", "Боруссия М", "Унион Берлин",
 		"Бохум", "Санкт-Паули", "Хольштайн Киль"
-	],
-	"ger_2": [
-		"Кёльн", "Дармштадт 98", "Гамбург", "Фортуна Дюссельдорф", "Карлсруэ",
-		"Ганновер 96", "Падерборн", "Гройтер Фюрт", "Герта Берлин", "Шальке 04",
-		"Эльферсберг", "Нюрнберг", "Кайзерслаутерн", "Магдебург", "Айнтрахт Брауншвейг",
-		"Ян Регенсбург", "Пройссен Мюнстер", "Ульм"
 	],
 	"fra_1": [
 		"ПСЖ", "Монако", "Брест", "Лилль", "Ницца",
@@ -167,11 +162,22 @@ const CITY_PREFIXES := [
 func _ready() -> void:
 	load_seed_data()
 
+func make_player_name(seed_num: int) -> String:
+	var fn := str(FIRST_NAMES[abs(seed_num) % FIRST_NAMES.size()])
+	var ln := str(LAST_NAMES[(abs(seed_num) * 7 + 13) % LAST_NAMES.size()])
+	return "%s %s" % [fn, ln]
+
 func load_seed_data() -> void:
 	countries.clear()
 	leagues.clear()
 	clubs.clear()
 	players.clear()
+	transfer_market.clear()
+	last_match_report.clear()
+
+	current_year = 2026
+	current_day = 1
+	season_week = 1
 
 	var c_data := _read_json("res://data/countries.json")
 	for item in c_data.get("countries", []):
@@ -200,6 +206,7 @@ func load_seed_data() -> void:
 	elif not clubs.is_empty():
 		active_club_id = str(clubs.keys()[0])
 
+	refresh_transfer_market()
 	_rebuild_schedule()
 	emit_signal("state_changed")
 
@@ -258,19 +265,163 @@ func _populate_all_leagues_with_clubs_and_players() -> void:
 			for p_idx in range(11):
 				var pid := "p_%s_%d" % [club_id, p_idx + 1]
 				var ovr := clampi(rep + ((p_idx % 5) - 2) * 2, 45, 93)
+				var age := 18 + ((p_counter + p_idx) % 15)
 				players[pid] = {
 					"id": pid,
-					"full_name": "Игрок #%d" % p_counter,
-					"age": 18 + ((p_counter + p_idx) % 15),
+					"full_name": make_player_name(p_counter + p_idx * 11),
+					"age": age,
 					"position": str(pos_list[p_idx % pos_list.size()]),
 					"overall": ovr,
 					"potential": clampi(ovr + ((p_counter % 4) + 1) * 2, ovr, 96),
 					"wage": ovr * 1200,
+					"value": ovr * ovr * 900,
 					"club_id": club_id,
 					"is_academy": false,
 					"retired": false
 				}
 				p_counter += 1
+
+func refresh_transfer_market() -> void:
+	transfer_market.clear()
+	var club := get_active_club()
+	var base_rep := clampi(int(club.get("reputation", 70)), 50, 92)
+	var positions := ["GK", "CB", "LB", "RB", "CDM", "CM", "LW", "RW", "ST"]
+
+	for i in range(8):
+		var ovr := clampi(base_rep + randi_range(-6, 5), 62, 91)
+		var pot := clampi(ovr + randi_range(1, 7), ovr, 96)
+		var fee := ovr * ovr * 650
+		var m_id := "mkt_%d_%d_%d" % [current_year, season_week, i + 1]
+		transfer_market.append({
+			"id": m_id,
+			"full_name": make_player_name(randi_range(1000, 99999) + i * 31),
+			"age": randi_range(18, 30),
+			"position": positions[i % positions.size()],
+			"overall": ovr,
+			"potential": pot,
+			"wage": ovr * 1200,
+			"value": fee
+		})
+
+func buy_market_player(market_player_id: String) -> Dictionary:
+	var club := get_active_club()
+	var cid := str(club.get("id", ""))
+	if cid.is_empty():
+		return {"ok": false, "message": "Активный клуб не выбран."}
+
+	for idx in range(transfer_market.size()):
+		var item = transfer_market[idx]
+		if not (item is Dictionary):
+			continue
+		if str(item.get("id", "")) != market_player_id:
+			continue
+
+		var fee := int(item.get("value", 1000000))
+		var budget := int(club.get("budget", 0))
+		if budget < fee:
+			return {"ok": false, "message": "Не хватает бюджета ($%d нужно, доступно $%d)." % [fee, budget]}
+
+		club["budget"] = budget - fee
+		var pid := "pl_%s_%d_%d" % [cid, Time.get_ticks_msec(), idx]
+		var new_player := {
+			"id": pid,
+			"full_name": str(item.get("full_name", "Игрок")),
+			"age": int(item.get("age", 22)),
+			"position": str(item.get("position", "CM")),
+			"overall": int(item.get("overall", 72)),
+			"potential": int(item.get("potential", 80)),
+			"wage": int(item.get("wage", 2000)),
+			"value": fee,
+			"club_id": cid,
+			"is_academy": false,
+			"retired": false
+		}
+		players[pid] = new_player
+		transfer_market.remove_at(idx)
+		emit_signal("state_changed")
+		return {
+			"ok": true,
+			"message": "Подписан %s (%s, OVR %d) в клуб %s за $%d." % [
+				str(new_player["full_name"]),
+				str(new_player["position"]),
+				int(new_player["overall"]),
+				str(club.get("name", "Клуб")),
+				fee
+			]
+		}
+
+	return {"ok": false, "message": "Кандидат на рынке не найден."}
+
+func recruit_academy_player() -> Dictionary:
+	var club := get_active_club()
+	var cid := str(club.get("id", ""))
+	if cid.is_empty():
+		return {"ok": false, "message": "Активный клуб не выбран."}
+
+	var lvl := maxi(1, int(club.get("academy_level", 1)))
+	var cost := 150000 * lvl
+	var budget := int(club.get("budget", 0))
+	if budget < cost:
+		return {"ok": false, "message": "Не хватает бюджета на академию ($%d)." % cost}
+
+	club["budget"] = budget - cost
+	var ovr := clampi(58 + lvl * 4 + randi_range(-2, 5), 55, 82)
+	var pot := clampi(ovr + lvl * 4 + randi_range(6, 14), ovr, 96)
+	var pid := "acad_%s_%d" % [cid, Time.get_ticks_msec()]
+	var p_name := make_player_name(randi_range(2000, 99999))
+	var pos := ["GK", "CB", "LB", "RB", "CDM", "CM", "LW", "RW", "ST"][randi() % 9]
+
+	players[pid] = {
+		"id": pid,
+		"full_name": p_name,
+		"age": randi_range(16, 19),
+		"position": pos,
+		"overall": ovr,
+		"potential": pot,
+		"wage": 1500 * lvl,
+		"value": ovr * ovr * 500,
+		"club_id": cid,
+		"is_academy": true,
+		"retired": false
+	}
+	emit_signal("state_changed")
+	return {
+		"ok": true,
+		"message": "Академия: подписан %s (%s, OVR %d -> Пот %d) в %s." % [
+			p_name, pos, ovr, pot, str(club.get("name", "Клуб"))
+		]
+	}
+
+func run_club_training() -> Dictionary:
+	var club := get_active_club()
+	var cid := str(club.get("id", ""))
+	if cid.is_empty():
+		return {"ok": false, "message": "Активный клуб не выбран."}
+
+	var lvl := maxi(1, int(club.get("training_level", 1)))
+	var cost := 120000 * lvl
+	var budget := int(club.get("budget", 0))
+	if budget < cost:
+		return {"ok": false, "message": "Не хватает бюджета на тренировку ($%d)." % cost}
+
+	club["budget"] = budget - cost
+	var improved := 0
+	for k in players.keys():
+		var p = players[k]
+		if not (p is Dictionary):
+			continue
+		if str(p.get("club_id", "")) == cid and not bool(p.get("retired", false)):
+			var ovr := int(p.get("overall", 60))
+			var pot := int(p.get("potential", 80))
+			if ovr < pot and randf() < 0.5:
+				p["overall"] = ovr + 1
+				improved += 1
+
+	emit_signal("state_changed")
+	return {
+		"ok": true,
+		"message": "Тренировка завершена: рейтинг вырос у %d игроков (-$%d)." % [improved, cost]
+	}
 
 func get_leagues() -> Array:
 	return leagues
@@ -282,6 +433,10 @@ func get_clubs_for_league(league_id: String) -> Array:
 		if c is Dictionary and str(c.get("league_id", "")) == league_id:
 			res.append(c)
 	res.sort_custom(func(a, b) -> bool:
+		var pa := int(a.get("points", 0))
+		var pb := int(b.get("points", 0))
+		if pa != pb:
+			return pa > pb
 		return int(a.get("reputation", 50)) > int(b.get("reputation", 50))
 	)
 	return res
@@ -291,6 +446,7 @@ func select_league(league_id: String) -> void:
 	var l_clubs := get_clubs_for_league(league_id)
 	if not l_clubs.is_empty():
 		active_club_id = str(l_clubs[0].get("id", active_club_id))
+	refresh_transfer_market()
 	emit_signal("state_changed")
 
 func select_club(club_id: String) -> void:
@@ -299,6 +455,7 @@ func select_club(club_id: String) -> void:
 		var c = clubs[club_id]
 		if c is Dictionary and c.has("league_id"):
 			active_league_id = str(c.get("league_id", active_league_id))
+		refresh_transfer_market()
 		emit_signal("state_changed")
 
 func _read_json(path: String) -> Dictionary:
@@ -317,20 +474,7 @@ func get_active_club():
 		if clubs[k] != null:
 			active_club_id = str(k)
 			return clubs[k]
-	return {
-		"id": "default_club",
-		"name": "Стартовый клуб",
-		"league_id": active_league_id,
-		"budget": 15000000,
-		"points": 0,
-		"won": 0,
-		"drawn": 0,
-		"lost": 0,
-		"played": 0,
-		"goals_for": 0,
-		"goals_against": 0,
-		"reputation": 70
-	}
+	return {}
 
 func get_club_players(club_id: String, include_academy: bool = true) -> Array:
 	var result: Array = []
@@ -358,6 +502,7 @@ func start_new_career(p_mode: String, p_coach_name: String, club_id: String) -> 
 	current_day = 1
 	season_week = 1
 	last_match_report.clear()
+	refresh_transfer_market()
 	_rebuild_schedule()
 	emit_signal("state_changed")
 
@@ -400,155 +545,4 @@ func create_and_select_custom_club(
 		"academy_level": 1,
 		"training_level": 1,
 		"stadium_capacity": 25000
-	}
-	clubs[cid] = club
-
-	var pos_list := ["GK", "CB", "LB", "RB", "CDM", "CM", "LW", "RW", "ST"]
-	var base_ovr := clampi(int(club["reputation"]), 65, 88)
-	for i in range(11):
-		var pid := "p_%s_%d" % [cid, i + 1]
-		players[pid] = {
-			"id": pid,
-			"full_name": "Игрок %s #%d" % [str(club["name"]), i + 1],
-			"age": 18 + (i % 14),
-			"position": str(pos_list[i % pos_list.size()]),
-			"overall": clampi(base_ovr + ((i % 3) - 1) * 2, 58, 92),
-			"potential": clampi(base_ovr + 6, 65, 95),
-			"wage": base_ovr * 1100,
-			"club_id": cid,
-			"is_academy": false,
-			"retired": false
-		}
-
-	select_club(cid)
-	_rebuild_schedule()
-	emit_signal("state_changed")
-	return club
-
-func advance_days(days: int = 1) -> void:
-	var step_days := maxi(1, days)
-	for _i in range(step_days):
-		current_day += 1
-		if current_day % 7 == 0:
-			season_week += 1
-			if has_node("/root/EconomySim") and EconomySim.has_method("process_weekly_finances"):
-				EconomySim.process_weekly_finances(self)
-			_run_due_matches()
-		if current_day > 365:
-			current_day = 1
-			current_year += 1
-			if has_node("/root/WorldSim") and WorldSim.has_method("advance_world_year"):
-				WorldSim.advance_world_year(self)
-			_rebuild_schedule()
-	emit_signal("state_changed")
-
-func _rebuild_schedule() -> void:
-	if has_node("/root/ScheduleSystem") and ScheduleSystem.has_method("generate_season_schedule"):
-		ScheduleSystem.generate_season_schedule(self)
-
-func _run_due_matches() -> void:
-	if not has_node("/root/ScheduleSystem") or not ScheduleSystem.has_method("simulate_due_fixtures"):
-		return
-	var played_list: Array = ScheduleSystem.simulate_due_fixtures(self, season_week)
-	for fx in played_list:
-		if fx is Dictionary:
-			var hid := str(fx.get("home_id", ""))
-			var aid := str(fx.get("away_id", ""))
-			if hid == active_club_id or aid == active_club_id:
-				last_match_report = fx
-
-func play_next_match(detailed: bool = false) -> Dictionary:
-	var my_club = get_active_club()
-	var opponent = _pick_opponent(my_club)
-	var my_id := _read_str(my_club, "id", "")
-	var opp_id := _read_str(opponent, "id", "rival_fc")
-
-	var my_ovr := _get_team_ovr(my_id, _read_int(my_club, "reputation", 70))
-	var opp_ovr := _get_team_ovr(opp_id, _read_int(opponent, "reputation", 70))
-	var hg := 0
-	var ag := 0
-	for _m in range(90):
-		var h_prob := clampf(0.014 + float(my_ovr - opp_ovr) * 0.0005, 0.004, 0.055)
-		var a_prob := clampf(0.012 + float(opp_ovr - my_ovr) * 0.0005, 0.004, 0.050)
-		var roll := randf()
-		if roll < h_prob:
-			hg += 1
-		elif roll < h_prob + a_prob:
-			ag += 1
-
-	var report := {
-		"home_id": my_id,
-		"away_id": opp_id,
-		"opponent": _read_str(opponent, "name", "Соперник"),
-		"home_goals": hg,
-		"away_goals": ag,
-		"detailed": detailed
-	}
-	last_match_report = report
-
-	_add_int_safe(my_club, "played", 1)
-	_add_int_safe(my_club, "goals_for", hg)
-	_add_int_safe(my_club, "goals_against", ag)
-
-	_add_int_safe(opponent, "played", 1)
-	_add_int_safe(opponent, "goals_for", ag)
-	_add_int_safe(opponent, "goals_against", hg)
-
-	if hg > ag:
-		_add_int_safe(my_club, "won", 1)
-		_add_int_safe(my_club, "points", 3)
-		_add_int_safe(my_club, "budget", 250000)
-		_add_int_safe(opponent, "lost", 1)
-	elif hg < ag:
-		_add_int_safe(opponent, "won", 1)
-		_add_int_safe(opponent, "points", 3)
-		_add_int_safe(my_club, "lost", 1)
-		_add_int_safe(my_club, "budget", 60000)
-	else:
-		_add_int_safe(my_club, "drawn", 1)
-		_add_int_safe(my_club, "points", 1)
-		_add_int_safe(opponent, "drawn", 1)
-		_add_int_safe(opponent, "points", 1)
-		_add_int_safe(my_club, "budget", 120000)
-
-	advance_days(7)
-	emit_signal("state_changed")
-	return report
-
-func _get_team_ovr(club_id: String, fallback: int) -> int:
-	var roster := get_club_players(club_id, false)
-	if roster.is_empty():
-		return fallback
-	var total := 0
-	for p in roster:
-		total += _read_int(p, "overall", fallback)
-	return int(round(float(total) / float(roster.size())))
-
-func _pick_opponent(my_club):
-	var my_id := _read_str(my_club, "id", "")
-	var my_league := _read_str(my_club, "league_id", "")
-	if has_node("/root/ScheduleSystem") and ScheduleSystem.has_method("get_next_fixture_for_club"):
-		var fx: Dictionary = ScheduleSystem.get_next_fixture_for_club(my_id)
-		if not fx.is_empty():
-			var hid := str(fx.get("home_id", ""))
-			var aid := str(fx.get("away_id", ""))
-			var opp_id := aid if hid == my_id else hid
-			if clubs.has(opp_id) and clubs[opp_id] != null:
-				return clubs[opp_id]
-
-	var league_peers := get_clubs_for_league(my_league)
-	for peer in league_peers:
-		if str(peer.get("id", "")) != my_id:
-			return peer
-
-	for c_id in clubs.keys():
-		if str(c_id) != my_id and clubs[c_id] != null:
-			return clubs[c_id]
-	return {
-		"id": "rival_fc",
-		"name": "Rival FC",
-		"reputation": _read_int(my_club, "reputation", 70)
-	}
-
-func _read_raw(item, key: String, default_val):
-	if item is Dictionary:
+	
