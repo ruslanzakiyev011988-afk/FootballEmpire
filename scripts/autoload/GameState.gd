@@ -35,28 +35,102 @@ func load_seed_data() -> void:
 	var cl_data := _read_json("res://data/clubs_seed.json")
 	for item in cl_data.get("clubs", []):
 		if item is Dictionary:
-			var club = _dict_to_club(item)
-			var cid := _read_str(club, "id", str(item.get("id", "")))
-			if cid.is_empty():
+			var club := item.duplicate(true)
+			var cid := str(club.get("id", ""))
+			if cid.strip_edges().is_empty():
 				cid = "club_%d" % clubs.size()
-			_write_str_safe(club, "id", cid)
+			club["id"] = cid
+			_ensure_club_defaults(club)
 			clubs[cid] = club
+
+	# Если файл клубов пуст или не загрузился — поднимаем резервный пул клубов, чтобы мир не был пустым
+	if clubs.size() < 2:
+		_load_fallback_clubs()
 
 	var pl_data := _read_json("res://data/players_seed.json")
 	for item in pl_data.get("players", []):
 		if item is Dictionary:
-			var player = _dict_to_player(item)
-			var pid := _read_str(player, "id", str(item.get("id", "")))
-			if pid.is_empty():
+			var player := item.duplicate(true)
+			var pid := str(player.get("id", ""))
+			if pid.strip_edges().is_empty():
 				pid = "player_%d" % players.size()
-			_write_str_safe(player, "id", pid)
+			player["id"] = pid
 			players[pid] = player
+
+	if players.is_empty():
+		_load_fallback_players()
 
 	if not clubs.has(active_club_id) and not clubs.is_empty():
 		active_club_id = str(clubs.keys()[0])
 
 	_rebuild_schedule()
 	emit_signal("state_changed")
+
+func _ensure_club_defaults(club: Dictionary) -> void:
+	if not club.has("name") or str(club.get("name", "")).strip_edges().is_empty():
+		club["name"] = str(club.get("id", "Клуб"))
+	if not club.has("budget"):
+		club["budget"] = 15000000
+	if not club.has("reputation"):
+		club["reputation"] = 70
+	if not club.has("points"):
+		club["points"] = 0
+	if not club.has("won"):
+		club["won"] = 0
+	if not club.has("drawn"):
+		club["drawn"] = 0
+	if not club.has("lost"):
+		club["lost"] = 0
+	if not club.has("played"):
+		club["played"] = 0
+	if not club.has("goals_for"):
+		club["goals_for"] = 0
+	if not club.has("goals_against"):
+		club["goals_against"] = 0
+	if not club.has("academy_level"):
+		club["academy_level"] = 1
+	if not club.has("training_level"):
+		club["training_level"] = 1
+	if not club.has("stadium_capacity"):
+		club["stadium_capacity"] = 25000
+
+func _load_fallback_clubs() -> void:
+	var fallback := [
+		{"id": "real_madrid", "name": "Реал Мадрид", "league_id": "la_liga", "budget": 45000000, "reputation": 92},
+		{"id": "barcelona", "name": "Барселона", "league_id": "la_liga", "budget": 38000000, "reputation": 90},
+		{"id": "atletico_madrid", "name": "Атлетико", "league_id": "la_liga", "budget": 25000000, "reputation": 84},
+		{"id": "man_city", "name": "Манчестер Сити", "league_id": "epl", "budget": 50000000, "reputation": 93},
+		{"id": "arsenal", "name": "Арсенал", "league_id": "epl", "budget": 35000000, "reputation": 86},
+		{"id": "liverpool", "name": "Ливерпуль", "league_id": "epl", "budget": 36000000, "reputation": 87},
+		{"id": "inter", "name": "Интер", "league_id": "serie_a", "budget": 28000000, "reputation": 85},
+		{"id": "qarabag", "name": "Карабах", "league_id": "prem_liqa", "budget": 12000000, "reputation": 74}
+	]
+	for item in fallback:
+		var c: Dictionary = item.duplicate(true)
+		_ensure_club_defaults(c)
+		clubs[str(c["id"])] = c
+
+func _load_fallback_players() -> void:
+	var pos_list := ["GK", "CB", "LB", "RB", "CDM", "CM", "LW", "RW", "ST"]
+	var idx := 0
+	for cid in clubs.keys():
+		var rep := int(clubs[cid].get("reputation", 70))
+		for p_i in range(11):
+			var pid := "p_%s_%d" % [str(cid), idx]
+			idx += 1
+			var ovr := clampi(rep + randi_range(-6, 5), 55, 92)
+			players[pid] = {
+				"id": pid,
+				"full_name": "Игрок %d" % idx,
+				"age": randi_range(18, 32),
+				"position": pos_list[p_i % pos_list.size()],
+				"overall": ovr,
+				"potential": clampi(ovr + randi_range(0, 6), ovr, 95),
+				"wage": ovr * 1500,
+				"club_id": str(cid),
+				"is_academy": false,
+				"retired": false
+			}
 
 func _read_json(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -76,7 +150,7 @@ func get_active_club():
 	return {
 		"id": "default_club",
 		"name": "Стартовый клуб",
-		"budget": 1000000,
+		"budget": 15000000,
 		"points": 0,
 		"won": 0,
 		"drawn": 0,
@@ -84,7 +158,7 @@ func get_active_club():
 		"played": 0,
 		"goals_for": 0,
 		"goals_against": 0,
-		"reputation": 50
+		"reputation": 70
 	}
 
 func get_club_players(club_id: String, include_academy: bool = true) -> Array:
@@ -126,32 +200,29 @@ func create_and_select_custom_club(
 	reputation: int,
 	equity_percent: float
 ):
-	var built := ClubCreator.create_custom_club(
-		club_name, country_id, league_id, city, stadium_name, budget, reputation, equity_percent
-	)
-	var club = built.get("club", null)
-	if club == null:
-		club = {
-			"id": "custom_club_%d" % (randi() % 9000 + 1000),
-			"name": club_name if not club_name.strip_edges().is_empty() else "Empire United",
-			"budget": maxi(500000, budget),
-			"reputation": clampi(reputation, 35, 95),
-			"points": 0, "won": 0, "drawn": 0, "lost": 0, "played": 0, "goals_for": 0, "goals_against": 0
-		}
-	var cid := _read_str(club, "id", "custom_club")
-	_write_str_safe(club, "id", cid)
+	var club := {
+		"id": "custom_club_%d" % (randi() % 9000 + 1000),
+		"name": club_name.strip_edges() if not club_name.strip_edges().is_empty() else "Empire United",
+		"country_id": country_id,
+		"league_id": league_id if not league_id.strip_edges().is_empty() else "main_league",
+		"city": city,
+		"stadium_name": stadium_name,
+		"budget": maxi(5000000, budget),
+		"reputation": clampi(reputation, 45, 95),
+		"equity_percent": equity_percent,
+		"points": 0,
+		"won": 0,
+		"drawn": 0,
+		"lost": 0,
+		"played": 0,
+		"goals_for": 0,
+		"goals_against": 0,
+		"academy_level": 1,
+		"training_level": 1,
+		"stadium_capacity": 25000
+	}
+	var cid := str(club["id"])
 	clubs[cid] = club
-
-	var built_players = built.get("players", [])
-	if built_players is Array:
-		for p in built_players:
-			if p == null:
-				continue
-			var pid := _read_str(p, "id", "p_%d" % players.size())
-			_write_str_safe(p, "id", pid)
-			_write_str_safe(p, "club_id", cid)
-			players[pid] = p
-
 	active_club_id = cid
 	_rebuild_schedule()
 	emit_signal("state_changed")
@@ -163,24 +234,25 @@ func advance_days(days: int = 1) -> void:
 		current_day += 1
 		if current_day % 7 == 0:
 			season_week += 1
-			EconomySim.process_weekly_finances(self)
+			if has_node("/root/EconomySim") and EconomySim.has_method("process_weekly_finances"):
+				EconomySim.process_weekly_finances(self)
 			_run_due_matches()
 		if current_day > 365:
 			current_day = 1
 			current_year += 1
-			WorldSim.advance_world_year(self)
+			if has_node("/root/WorldSim") and WorldSim.has_method("advance_world_year"):
+				WorldSim.advance_world_year(self)
 			_rebuild_schedule()
 	emit_signal("state_changed")
 
 func _rebuild_schedule() -> void:
-	if has_node("/root/ScheduleSystem"):
-		get_node("/root/ScheduleSystem").generate_season_schedule(self)
+	if has_node("/root/ScheduleSystem") and ScheduleSystem.has_method("generate_season_schedule"):
+		ScheduleSystem.generate_season_schedule(self)
 
 func _run_due_matches() -> void:
-	if not has_node("/root/ScheduleSystem"):
+	if not has_node("/root/ScheduleSystem") or not ScheduleSystem.has_method("simulate_due_fixtures"):
 		return
-	var sched := get_node("/root/ScheduleSystem")
-	var played_list: Array = sched.simulate_due_fixtures(self, season_week)
+	var played_list: Array = ScheduleSystem.simulate_due_fixtures(self, season_week)
 	for fx in played_list:
 		if fx is Dictionary:
 			var hid := str(fx.get("home_id", ""))
@@ -191,13 +263,31 @@ func _run_due_matches() -> void:
 func play_next_match(detailed: bool = false) -> Dictionary:
 	var my_club = get_active_club()
 	var opponent = _pick_opponent(my_club)
-	var engine := MatchEngine.new()
-	engine.setup(my_club, opponent, players)
-	var report := engine.simulate_fast() if not detailed else engine.get_snapshot()
-	last_match_report = report
+	var my_id := _read_str(my_club, "id", "")
+	var opp_id := _read_str(opponent, "id", "rival_fc")
 
-	var hg := int(report.get("home_goals", 0))
-	var ag := int(report.get("away_goals", 0))
+	var my_ovr := _get_team_ovr(my_id, _read_int(my_club, "reputation", 70))
+	var opp_ovr := _get_team_ovr(opp_id, _read_int(opponent, "reputation", 70))
+	var hg := 0
+	var ag := 0
+	for _m in range(90):
+		var h_prob := clampf(0.014 + float(my_ovr - opp_ovr) * 0.0005, 0.004, 0.055)
+		var a_prob := clampf(0.012 + float(opp_ovr - my_ovr) * 0.0005, 0.004, 0.050)
+		var roll := randf()
+		if roll < h_prob:
+			hg += 1
+		elif roll < h_prob + a_prob:
+			ag += 1
+
+	var report := {
+		"home_id": my_id,
+		"away_id": opp_id,
+		"opponent": _read_str(opponent, "name", "Соперник"),
+		"home_goals": hg,
+		"away_goals": ag,
+		"detailed": detailed
+	}
+	last_match_report = report
 
 	_add_int_safe(my_club, "played", 1)
 	_add_int_safe(my_club, "goals_for", hg)
@@ -210,25 +300,37 @@ func play_next_match(detailed: bool = false) -> Dictionary:
 	if hg > ag:
 		_add_int_safe(my_club, "won", 1)
 		_add_int_safe(my_club, "points", 3)
+		_add_int_safe(my_club, "budget", 250000)
 		_add_int_safe(opponent, "lost", 1)
 	elif hg < ag:
 		_add_int_safe(opponent, "won", 1)
 		_add_int_safe(opponent, "points", 3)
 		_add_int_safe(my_club, "lost", 1)
+		_add_int_safe(my_club, "budget", 60000)
 	else:
 		_add_int_safe(my_club, "drawn", 1)
 		_add_int_safe(my_club, "points", 1)
 		_add_int_safe(opponent, "drawn", 1)
 		_add_int_safe(opponent, "points", 1)
+		_add_int_safe(my_club, "budget", 120000)
 
 	advance_days(7)
 	emit_signal("state_changed")
 	return report
 
+func _get_team_ovr(club_id: String, fallback: int) -> int:
+	var roster := get_club_players(club_id, false)
+	if roster.is_empty():
+		return fallback
+	var total := 0
+	for p in roster:
+		total += _read_int(p, "overall", fallback)
+	return int(round(float(total) / float(roster.size())))
+
 func _pick_opponent(my_club):
 	var my_id := _read_str(my_club, "id", "")
-	if has_node("/root/ScheduleSystem"):
-		var fx: Dictionary = get_node("/root/ScheduleSystem").get_next_fixture_for_club(my_id)
+	if has_node("/root/ScheduleSystem") and ScheduleSystem.has_method("get_next_fixture_for_club"):
+		var fx: Dictionary = ScheduleSystem.get_next_fixture_for_club(my_id)
 		if not fx.is_empty():
 			var hid := str(fx.get("home_id", ""))
 			var aid := str(fx.get("away_id", ""))
@@ -236,7 +338,7 @@ func _pick_opponent(my_club):
 			if clubs.has(opp_id) and clubs[opp_id] != null:
 				return clubs[opp_id]
 
-	var my_rep := _read_int(my_club, "reputation", 60)
+	var my_rep := _read_int(my_club, "reputation", 70)
 	for c_id in clubs.keys():
 		if str(c_id) != my_id and clubs[c_id] != null:
 			return clubs[c_id]
@@ -245,30 +347,6 @@ func _pick_opponent(my_club):
 		"name": "Rival FC",
 		"reputation": my_rep
 	}
-
-func _dict_to_club(data: Dictionary):
-	if ClassDB.class_exists("Club"):
-		var c = ClassDB.instantiate("Club")
-		if c != null and c.has_method("from_dict"):
-			var res = c.from_dict(data)
-			return res if res != null else c
-		if c != null:
-			for k in data.keys():
-				_set_prop_safe(c, str(k), data[k])
-			return c
-	return data.duplicate(true)
-
-func _dict_to_player(data: Dictionary):
-	if ClassDB.class_exists("Player"):
-		var p = ClassDB.instantiate("Player")
-		if p != null and p.has_method("from_dict"):
-			var res = p.from_dict(data)
-			return res if res != null else p
-		if p != null:
-			for k in data.keys():
-				_set_prop_safe(p, str(k), data[k])
-			return p
-	return data.duplicate(true)
 
 func _read_raw(item, key: String, default_val):
 	if item is Dictionary:
@@ -291,18 +369,8 @@ func _read_bool(item, key: String, default_val: bool) -> bool:
 	var v = _read_raw(item, key, default_val)
 	return bool(v) if v != null else default_val
 
-func _write_str_safe(item, key: String, value: String) -> void:
-	if item is Dictionary:
-		item[key] = value
-	elif item is Object:
-		for prop in item.get_property_list():
-			if str(prop.get("name", "")) == key:
-				item.set(key, value)
-				return
-
 func _add_int_safe(item, key: String, delta: int) -> void:
-	var cur := _read_int(item, key, 0)
-	var next_val := cur + delta
+	var next_val := _read_int(item, key, 0) + delta
 	if item is Dictionary:
 		item[key] = next_val
 	elif item is Object:
@@ -310,9 +378,3 @@ func _add_int_safe(item, key: String, delta: int) -> void:
 			if str(prop.get("name", "")) == key:
 				item.set(key, next_val)
 				return
-
-func _set_prop_safe(obj: Object, prop_name: String, value) -> void:
-	for prop in obj.get_property_list():
-		if str(prop.get("name", "")) == prop_name:
-			obj.set(prop_name, value)
-			return
