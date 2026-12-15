@@ -17,27 +17,85 @@ static func create_custom_club(
 
 	var slug := _make_slug(clean_name)
 	var club_id := "custom_" + slug + "_" + str(randi() % 900 + 100)
+	var resolved_city := city.strip_edges() if not city.strip_edges().is_empty() else "Столица"
+	var resolved_stadium := stadium_name.strip_edges() if not stadium_name.strip_edges().is_empty() else (clean_name + " Arena")
+	var resolved_cap := clampi(starting_budget / 700, 5000, 90000)
+	var resolved_rep := clampi(reputation, 35, 95)
+	var resolved_budget := maxi(500000, starting_budget)
+	var resolved_equity := clampf(owner_equity_percent, 0.0, 100.0)
+	var resolved_acad := clampi(resolved_rep / 20, 1, 5)
+	var resolved_train := clampi(resolved_rep / 20, 1, 5)
+	var goals := ["Выстроить стабильный состав", "Укрепить финансы клуба", "Побороться за повышение в классе"]
 
-	var club := Club.new()
-	club.id = club_id
-	club.name = clean_name
-	club.country_id = country_id
-	club.league_id = league_id
-	club.city = city.strip_edges() if not city.strip_edges().is_empty() else "Столица"
-	club.stadium_name = stadium_name.strip_edges() if not stadium_name.strip_edges().is_empty() else (clean_name + " Arena")
-	club.stadium_capacity = clampi(starting_budget / 700, 5000, 90000)
-	club.reputation = clampi(reputation, 35, 95)
-	club.budget = max(500000, starting_budget)
-	club.owner_equity_percent = clampf(owner_equity_percent, 0.0, 100.0)
-	club.academy_level = clampi(reputation / 20, 1, 5)
-	club.training_level = clampi(reputation / 20, 1, 5)
-	club.tactic = "balanced"
-	club.goals = ["Выстроить стабильный состав", "Укрепить финансы клуба", "Побороться за повышение в классе"]
-
-	var starter_players: Array = _generate_starter_squad(club_id, country_id, club.reputation)
+	var club = _build_club_object(
+		club_id, clean_name, country_id, league_id, resolved_city,
+		resolved_stadium, resolved_cap, resolved_rep, resolved_budget,
+		resolved_equity, resolved_acad, resolved_train, goals
+	)
+	var starter_players: Array = _generate_starter_squad(club_id, country_id, resolved_rep)
 	return {
 		"club": club,
 		"players": starter_players
+	}
+
+static func _build_club_object(
+	p_id: String,
+	p_name: String,
+	p_country: String,
+	p_league: String,
+	p_city: String,
+	p_stadium: String,
+	p_cap: int,
+	p_rep: int,
+	p_budget: int,
+	p_equity: float,
+	p_acad: int,
+	p_train: int,
+	p_goals: Array
+):
+	if ClassDB.class_exists("Club"):
+		var c = ClassDB.instantiate("Club")
+		if c != null:
+			_set_prop_safe(c, "id", p_id)
+			_set_prop_safe(c, "name", p_name)
+			_set_prop_safe(c, "country_id", p_country)
+			_set_prop_safe(c, "league_id", p_league)
+			_set_prop_safe(c, "city", p_city)
+			_set_prop_safe(c, "stadium", p_stadium)
+			_set_prop_safe(c, "stadium_name", p_stadium)
+			_set_prop_safe(c, "stadium_capacity", p_cap)
+			_set_prop_safe(c, "reputation", p_rep)
+			_set_prop_safe(c, "budget", p_budget)
+			_set_prop_safe(c, "owner_equity_percent", p_equity)
+			_set_prop_safe(c, "academy_level", p_acad)
+			_set_prop_safe(c, "training_level", p_train)
+			_set_prop_safe(c, "tactic", "balanced")
+			_set_prop_safe(c, "goals", p_goals)
+			return c
+
+	return {
+		"id": p_id,
+		"name": p_name,
+		"country_id": p_country,
+		"league_id": p_league,
+		"city": p_city,
+		"stadium": p_stadium,
+		"stadium_name": p_stadium,
+		"stadium_capacity": p_cap,
+		"reputation": p_rep,
+		"budget": p_budget,
+		"owner_equity_percent": p_equity,
+		"academy_level": p_acad,
+		"training_level": p_train,
+		"tactic": "balanced",
+		"goals": p_goals,
+		"points": 0,
+		"won": 0,
+		"drawn": 0,
+		"lost": 0,
+		"played": 0,
+		"goals_for": 0,
+		"goals_against": 0
 	}
 
 static func _generate_starter_squad(club_id: String, country_id: String, rep: int) -> Array:
@@ -47,31 +105,71 @@ static func _generate_starter_squad(club_id: String, country_id: String, rep: in
 	var squad: Array = []
 
 	for i in range(positions.size()):
-		var p := Player.new()
-		p.id = "%s_p_%d_%d" % [club_id, i, randi() % 999]
-		p.full_name = "%s %s" % [first_names[randi() % first_names.size()], last_names[randi() % last_names.size()]]
-		p.age = randi_range(17, 32)
-		p.nationality = country_id
-		p.club_id = club_id
-		p.position = positions[i]
-		p.overall = clampi(rep + randi_range(-8, 4), 45, 90)
-		p.potential = clampi(p.overall + randi_range(0, 12), p.overall, 95)
-		p.talent_factor = randf_range(0.25, 0.85)
-		p.morale = 75
-		p.form = 75
-		p.wage = max(2000, p.overall * 1400)
-		p.market_value = max(100000, p.overall * p.overall * 3500)
-		p.is_academy = false
-		p.attributes = {
-			"pace": clampi(p.overall + randi_range(-6, 6), 30, 95),
-			"finishing": clampi(p.overall + randi_range(-10, 6), 25, 95),
-			"passing": clampi(p.overall + randi_range(-6, 6), 30, 95),
-			"defending": clampi(p.overall + randi_range(-10, 6), 25, 95),
-			"stamina": clampi(p.overall + randi_range(-5, 6), 35, 95)
+		var p_id := "%s_p_%d_%d" % [club_id, i, randi() % 999]
+		var full_name := "%s %s" % [first_names[randi() % first_names.size()], last_names[randi() % last_names.size()]]
+		var age := randi_range(17, 32)
+		var pos := str(positions[i])
+		var ovr := clampi(rep + randi_range(-8, 4), 45, 90)
+		var pot := clampi(ovr + randi_range(0, 12), ovr, 95)
+		var talent := randf_range(0.25, 0.85)
+		var wage := maxi(2000, ovr * 1400)
+		var val := maxi(100000, ovr * ovr * 3500)
+		var attrs := {
+			"pace": clampi(ovr + randi_range(-6, 6), 30, 95),
+			"finishing": clampi(ovr + randi_range(-10, 6), 25, 95),
+			"passing": clampi(ovr + randi_range(-6, 6), 30, 95),
+			"defending": clampi(ovr + randi_range(-10, 6), 25, 95),
+			"stamina": clampi(ovr + randi_range(-5, 6), 35, 95)
 		}
-		squad.append(p)
+
+		if ClassDB.class_exists("Player"):
+			var p = ClassDB.instantiate("Player")
+			if p != null:
+				_set_prop_safe(p, "id", p_id)
+				_set_prop_safe(p, "full_name", full_name)
+				_set_prop_safe(p, "age", age)
+				_set_prop_safe(p, "nationality", country_id)
+				_set_prop_safe(p, "club_id", club_id)
+				_set_prop_safe(p, "position", pos)
+				_set_prop_safe(p, "overall", ovr)
+				_set_prop_safe(p, "potential", pot)
+				_set_prop_safe(p, "talent_factor", talent)
+				_set_prop_safe(p, "morale", 75)
+				_set_prop_safe(p, "form", 75)
+				_set_prop_safe(p, "wage", wage)
+				_set_prop_safe(p, "market_value", val)
+				_set_prop_safe(p, "is_academy", false)
+				_set_prop_safe(p, "retired", false)
+				_set_prop_safe(p, "attributes", attrs)
+				squad.append(p)
+				continue
+
+		squad.append({
+			"id": p_id,
+			"full_name": full_name,
+			"age": age,
+			"nationality": country_id,
+			"club_id": club_id,
+			"position": pos,
+			"overall": ovr,
+			"potential": pot,
+			"talent_factor": talent,
+			"morale": 75,
+			"form": 75,
+			"wage": wage,
+			"market_value": val,
+			"is_academy": false,
+			"retired": false,
+			"attributes": attrs
+		})
 
 	return squad
+
+static func _set_prop_safe(obj: Object, prop_name: String, value) -> void:
+	for prop in obj.get_property_list():
+		if str(prop.get("name", "")) == prop_name:
+			obj.set(prop_name, value)
+			return
 
 static func _make_slug(text: String) -> String:
 	var out := ""
