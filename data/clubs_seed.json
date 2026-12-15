@@ -1,0 +1,38 @@
+{
+  "clubs": [
+    {
+      "id": "real_madrid",
+      "name": "Real Madrid",
+      "country_id": "ESP",
+      "league_id": "ESP_D1",
+      "city": "Мадрид",
+      "stadium": "Сантьяго Бернабеу",
+      "stadium_capacity": 85000,
+      "reputation": 95,
+      "budget": 180000000,
+      "academy_level": 5,
+      "training_level": 5,
+      "tactic": "counter_attack",
+      "training_focus": ["pace", "finishing"],
+      "transfer_listed_player_ids": ["ferland_mendy", "andriy_lunin", "brahim_diaz"],
+      "goals": ["Выиграть все возможные трофеи", "Продать ненужных футболистов", "Развивать молодёжную академию"]
+    },
+    {
+      "id": "qarabag",
+      "name": "Qarabağ FK",
+      "country_id": "AZE",
+      "league_id": "AZE_D1",
+      "city": "Агдам / Баку",
+      "stadium": "Азерсун Арена",
+      "stadium_capacity": 5800,
+      "reputation": 66,
+      "budget": 12000000,
+      "academy_level": 3,
+      "training_level": 3,
+      "tactic": "possession",
+      "training_focus": ["passing", "stamina"],
+      "transfer_listed_player_ids": [],
+      "goals": ["Удержать лидерство в чемпионате", "Развивать воспитанников академии"]
+    }
+  ]
+}
