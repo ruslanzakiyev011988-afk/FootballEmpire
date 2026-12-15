@@ -1,7 +1,15 @@
 extends Control
 
-const CLUB_SCENE_PATH := "res://scenes/ClubView.tscn"
-const MENU_SCENE_PATH := "res://scenes/MainMenu.tscn"
+const CLUB_SCENE_PATHS := [
+	"res://scenes/ClubView.tscn",
+	"res://Scenes/ClubView.tscn",
+	"res://ClubView.tscn"
+]
+const MENU_SCENE_PATHS := [
+	"res://scenes/MainMenu.tscn",
+	"res://Scenes/MainMenu.tscn",
+	"res://MainMenu.tscn"
+]
 
 var _root_vbox: VBoxContainer
 var _title_label: Label
@@ -9,7 +17,7 @@ var _tactic_label: Label
 var _events_text: RichTextLabel
 
 var _tactic: String = "balanced"
-var _last_score_text: String = "Матч ещё не сыгран"
+var _last_score_text: String = "Выберите тактику и нажмите «СЫГРАТЬ МАТЧ»."
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -69,7 +77,7 @@ func _build_match_ui() -> void:
 	btn_flow.add_child(_make_match_btn("НАЗАД В КЛУБ", Callable(self, "_on_back_to_club")))
 
 	var ev_lbl := Label.new()
-	ev_lbl.text = "ХОД И РЕЗУЛЬТАТ МАТЧА:"
+	ev_lbl.text = "ПРОТОКОЛ МАТЧА:"
 	ev_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ev_lbl.add_theme_font_size_override("font_size", 36)
 	_root_vbox.add_child(ev_lbl)
@@ -97,10 +105,10 @@ func _make_match_btn(caption: String, cb: Callable) -> Button:
 
 func _refresh_match_header() -> void:
 	var gs := get_node_or_null("/root/GameState")
-	var club_name := "Ваш клуб"
+	var club_name := "Клуб"
 	if gs != null and gs.has_method("get_active_club"):
 		var c = gs.get_active_club()
-		if c is Dictionary:
+		if c is Dictionary and not c.is_empty():
 			club_name = str(c.get("name", club_name))
 	_title_label.text = "МАТЧ — %s" % club_name
 	var tac_ru := "Баланс"
@@ -124,59 +132,15 @@ func _on_tactic_defense() -> void:
 
 func _on_play_match() -> void:
 	var gs := get_node_or_null("/root/GameState")
-	var my_name := "Ваш клуб"
-	var opp_name := "Соперник"
-	var hg := 0
-	var ag := 0
+	if gs == null or not gs.has_method("play_next_match"):
+		_events_text.text = "Ошибка: GameState недоступен."
+		return
 
-	if gs != null and gs.has_method("get_active_club"):
-		var c = gs.get_active_club()
-		if c is Dictionary:
-			my_name = str(c.get("name", my_name))
-
-	var bonus_atk := 0.004 if _tactic == "attack" else (-0.003 if _tactic == "defense" else 0.0)
-	var bonus_def := -0.004 if _tactic == "attack" else (0.004 if _tactic == "defense" else 0.0)
-
-	var log_lines: PackedStringArray = []
-	for minute in range(1, 91):
-		var p_home := clampf(0.015 + bonus_atk, 0.004, 0.055)
-		var p_away := clampf(0.013 + bonus_def, 0.004, 0.055)
-		var r := randf()
-		if r < p_home:
-			hg += 1
-			log_lines.append("%d' — ГОЛ! %s забивает!" % [minute, my_name])
-		elif r < p_home + p_away:
-			ag += 1
-			log_lines.append("%d' — ГОЛ! %s забивает." % [minute, opp_name])
-
-	if gs != null and gs.has_method("get_active_club"):
-		var club = gs.get_active_club()
-		if club is Dictionary:
-			opp_name = str(club.get("_last_opp_name", opp_name))
-			club["played"] = int(club.get("played", 0)) + 1
-			club["goals_for"] = int(club.get("goals_for", 0)) + hg
-			club["goals_against"] = int(club.get("goals_against", 0)) + ag
-			if hg > ag:
-				club["won"] = int(club.get("won", 0)) + 1
-				club["points"] = int(club.get("points", 0)) + 3
-				club["budget"] = int(club.get("budget", 0)) + 300000
-			elif hg < ag:
-				club["lost"] = int(club.get("lost", 0)) + 1
-				club["budget"] = int(club.get("budget", 0)) + 75000
-			else:
-				club["drawn"] = int(club.get("drawn", 0)) + 1
-				club["points"] = int(club.get("points", 0)) + 1
-				club["budget"] = int(club.get("budget", 0)) + 140000
-		if "last_match_report" in gs and gs.last_match_report is Dictionary:
-			gs.last_match_report = {
-				"opponent": opp_name,
-				"home_goals": hg,
-				"away_goals": ag
-			}
-		if gs.has_method("advance_days"):
-			gs.advance_days(7)
-		if gs.has_signal("state_changed"):
-			gs.emit_signal("state_changed")
+	var rep: Dictionary = gs.play_next_match(true, _tactic)
+	var h_name := str(rep.get("home_name", "Ваш клуб"))
+	var a_name := str(rep.get("away_name", "Соперник"))
+	var hg := int(rep.get("home_goals", 0))
+	var ag := int(rep.get("away_goals", 0))
 
 	var verdict := "НИЧЬЯ"
 	if hg > ag:
@@ -184,15 +148,26 @@ func _on_play_match() -> void:
 	elif hg < ag:
 		verdict = "ПОРАЖЕНИЕ"
 
-	var header := "ИТОГ: %s %d:%d %s (%s)" % [my_name, hg, ag, opp_name, verdict]
-	if log_lines.is_empty():
-		log_lines.append("Моментов с голами не было — жёсткая борьба в центре поля.")
-	log_lines.push_front(header)
-	_last_score_text = "\n".join(log_lines)
+	var lines: PackedStringArray = []
+	lines.append("ИТОГ: %s %d:%d %s (%s)" % [h_name, hg, ag, a_name, verdict])
+	var evs: Array = rep.get("events", [])
+	if evs.is_empty():
+		lines.append("Голов не забито — равная борьба на поле.")
+	else:
+		for ev in evs:
+			lines.append(str(ev))
+
+	_last_score_text = "\n".join(lines)
 	_events_text.text = _last_score_text
+	_refresh_match_header()
 
 func _on_back_to_club() -> void:
-	if ResourceLoader.exists(CLUB_SCENE_PATH):
-		get_tree().change_scene_to_file(CLUB_SCENE_PATH)
-	elif ResourceLoader.exists(MENU_SCENE_PATH):
-		get_tree().change_scene_to_file(MENU_SCENE_PATH)
+	for p in CLUB_SCENE_PATHS:
+		if ResourceLoader.exists(p):
+			var err := get_tree().change_scene_to_file(p)
+			if err == OK:
+				return
+	for m in MENU_SCENE_PATHS:
+		if ResourceLoader.exists(m):
+			get_tree().change_scene_to_file(m)
+			return
