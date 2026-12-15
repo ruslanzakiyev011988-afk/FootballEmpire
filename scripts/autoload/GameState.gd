@@ -35,19 +35,21 @@ func load_seed_data() -> void:
 	var cl_data := _read_json("res://data/clubs_seed.json")
 	for item in cl_data.get("clubs", []):
 		if item is Dictionary:
-			var club = Club.from_dict(item) if Club.has_method("from_dict") else item
-			var cid := str(club.get("id") if club is Dictionary else club.id)
+			var club = _dict_to_club(item)
+			var cid := _read_str(club, "id", str(item.get("id", "")))
 			if cid.is_empty():
 				cid = "club_%d" % clubs.size()
+			_write_str_safe(club, "id", cid)
 			clubs[cid] = club
 
 	var pl_data := _read_json("res://data/players_seed.json")
 	for item in pl_data.get("players", []):
 		if item is Dictionary:
-			var player = Player.from_dict(item) if Player.has_method("from_dict") else item
-			var pid := str(player.get("id") if player is Dictionary else player.id)
+			var player = _dict_to_player(item)
+			var pid := _read_str(player, "id", str(item.get("id", "")))
 			if pid.is_empty():
 				pid = "player_%d" % players.size()
+			_write_str_safe(player, "id", pid)
 			players[pid] = player
 
 	if not clubs.has(active_club_id) and not clubs.is_empty():
@@ -66,10 +68,11 @@ func _read_json(path: String) -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 func get_active_club():
-	if clubs.has(active_club_id):
+	if clubs.has(active_club_id) and clubs[active_club_id] != null:
 		return clubs[active_club_id]
-	if not clubs.is_empty():
-		return clubs[clubs.keys()[0]]
+	for k in clubs.keys():
+		if clubs[k] != null:
+			return clubs[k]
 	return {
 		"id": "default_club",
 		"name": "Стартовый клуб",
@@ -88,21 +91,21 @@ func get_club_players(club_id: String, include_academy: bool = true) -> Array:
 	var result: Array = []
 	for p_id in players.keys():
 		var p = players[p_id]
-		var p_club_id := str(p.get("club_id") if p is Dictionary else p.club_id)
-		var is_retired := bool(p.get("retired") if p is Dictionary else p.retired)
-		var is_acad := bool(p.get("is_academy") if p is Dictionary else p.is_academy)
+		if p == null:
+			continue
+		var p_club_id := _read_str(p, "club_id", "")
+		var is_retired := _read_bool(p, "retired", false)
+		var is_acad := _read_bool(p, "is_academy", false)
 		if p_club_id == club_id and not is_retired:
 			if include_academy or not is_acad:
 				result.append(p)
 	result.sort_custom(func(a, b) -> bool:
-		var ovr_a := int(a.get("overall") if a is Dictionary else a.overall)
-		var ovr_b := int(b.get("overall") if b is Dictionary else b.overall)
-		return ovr_a > ovr_b
+		return _read_int(a, "overall", 50) > _read_int(b, "overall", 50)
 	)
 	return result
 
 func start_new_career(p_mode: String, p_coach_name: String, club_id: String) -> void:
-	mode = p_mode
+	mode = p_mode if not p_mode.strip_edges().is_empty() else "club_owner"
 	coach_name = p_coach_name.strip_edges() if not p_coach_name.strip_edges().is_empty() else "Главный тренер"
 	if clubs.has(club_id):
 		active_club_id = club_id
@@ -125,12 +128,29 @@ func create_and_select_custom_club(
 	var built := ClubCreator.create_custom_club(
 		club_name, country_id, league_id, city, stadium_name, budget, reputation, equity_percent
 	)
-	var club = built["club"]
-	var cid := str(club.get("id") if club is Dictionary else club.id)
+	var club = built.get("club", null)
+	if club == null:
+		club = {
+			"id": "custom_club_%d" % (randi() % 9000 + 1000),
+			"name": club_name if not club_name.strip_edges().is_empty() else "Empire United",
+			"budget": maxi(500000, budget),
+			"reputation": clampi(reputation, 35, 95),
+			"points": 0, "won": 0, "drawn": 0, "lost": 0, "played": 0, "goals_for": 0, "goals_against": 0
+		}
+	var cid := _read_str(club, "id", "custom_club")
+	_write_str_safe(club, "id", cid)
 	clubs[cid] = club
-	for p in built["players"]:
-		var pid := str(p.get("id") if p is Dictionary else p.id)
-		players[pid] = p
+
+	var built_players = built.get("players", [])
+	if built_players is Array:
+		for p in built_players:
+			if p == null:
+				continue
+			var pid := _read_str(p, "id", "p_%d" % players.size())
+			_write_str_safe(p, "id", pid)
+			_write_str_safe(p, "club_id", cid)
+			players[pid] = p
+
 	active_club_id = cid
 	emit_signal("state_changed")
 	return club
@@ -141,13 +161,11 @@ func advance_days(days: int = 1) -> void:
 		current_day += 1
 		if current_day % 7 == 0:
 			season_week += 1
-			if EconomySim.has_method("process_weekly_finances"):
-				EconomySim.process_weekly_finances(self)
+			EconomySim.process_weekly_finances(self)
 		if current_day > 365:
 			current_day = 1
 			current_year += 1
-			if WorldSim.has_method("advance_world_year"):
-				WorldSim.advance_world_year(self)
+			WorldSim.advance_world_year(self)
 	emit_signal("state_changed")
 
 func play_next_match(detailed: bool = false) -> Dictionary:
@@ -160,72 +178,112 @@ func play_next_match(detailed: bool = false) -> Dictionary:
 
 	var hg := int(report.get("home_goals", 0))
 	var ag := int(report.get("away_goals", 0))
-	if my_club is Dictionary:
-		my_club["played"] = int(my_club.get("played", 0)) + 1
-		my_club["goals_for"] = int(my_club.get("goals_for", 0)) + hg
-		my_club["goals_against"] = int(my_club.get("goals_against", 0)) + ag
-	else:
-		my_club.played += 1
-		my_club.goals_for += hg
-		my_club.goals_against += ag
 
-	if opponent is Dictionary:
-		opponent["played"] = int(opponent.get("played", 0)) + 1
-		opponent["goals_for"] = int(opponent.get("goals_for", 0)) + ag
-		opponent["goals_against"] = int(opponent.get("goals_against", 0)) + hg
-	else:
-		opponent.played += 1
-		opponent.goals_for += ag
-		opponent.goals_against += hg
+	_add_int_safe(my_club, "played", 1)
+	_add_int_safe(my_club, "goals_for", hg)
+	_add_int_safe(my_club, "goals_against", ag)
+
+	_add_int_safe(opponent, "played", 1)
+	_add_int_safe(opponent, "goals_for", ag)
+	_add_int_safe(opponent, "goals_against", hg)
 
 	if hg > ag:
-		if my_club is Dictionary:
-			my_club["won"] = int(my_club.get("won", 0)) + 1
-			my_club["points"] = int(my_club.get("points", 0)) + 3
-		else:
-			my_club.won += 1
-			my_club.points += 3
-		if opponent is Dictionary:
-			opponent["lost"] = int(opponent.get("lost", 0)) + 1
-		else:
-			opponent.lost += 1
+		_add_int_safe(my_club, "won", 1)
+		_add_int_safe(my_club, "points", 3)
+		_add_int_safe(opponent, "lost", 1)
 	elif hg < ag:
-		if opponent is Dictionary:
-			opponent["won"] = int(opponent.get("won", 0)) + 1
-			opponent["points"] = int(opponent.get("points", 0)) + 3
-		else:
-			opponent.won += 1
-			opponent.points += 3
-		if my_club is Dictionary:
-			my_club["lost"] = int(my_club.get("lost", 0)) + 1
-		else:
-			my_club.lost += 1
+		_add_int_safe(opponent, "won", 1)
+		_add_int_safe(opponent, "points", 3)
+		_add_int_safe(my_club, "lost", 1)
 	else:
-		if my_club is Dictionary:
-			my_club["drawn"] = int(my_club.get("drawn", 0)) + 1
-			my_club["points"] = int(my_club.get("points", 0)) + 1
-		else:
-			my_club.drawn += 1
-			my_club.points += 1
-		if opponent is Dictionary:
-			opponent["drawn"] = int(opponent.get("drawn", 0)) + 1
-			opponent["points"] = int(opponent.get("points", 0)) + 1
-		else:
-			opponent.drawn += 1
-			opponent.points += 1
+		_add_int_safe(my_club, "drawn", 1)
+		_add_int_safe(my_club, "points", 1)
+		_add_int_safe(opponent, "drawn", 1)
+		_add_int_safe(opponent, "points", 1)
 
 	advance_days(7)
 	emit_signal("state_changed")
 	return report
 
 func _pick_opponent(my_club):
-	var my_id := str(my_club.get("id") if my_club is Dictionary else my_club.id)
-	var my_rep := int(my_club.get("reputation") if my_club is Dictionary else my_club.reputation)
+	var my_id := _read_str(my_club, "id", "")
+	var my_rep := _read_int(my_club, "reputation", 60)
 	for c_id in clubs.keys():
-		if str(c_id) != my_id:
+		if str(c_id) != my_id and clubs[c_id] != null:
 			return clubs[c_id]
 	return {
 		"id": "rival_fc",
 		"name": "Rival FC",
 		"reputation": my_rep
 	}
+
+func _dict_to_club(data: Dictionary):
+	if ClassDB.class_exists("Club"):
+		var c = ClassDB.instantiate("Club")
+		if c != null and c.has_method("from_dict"):
+			var res = c.from_dict(data)
+			return res if res != null else c
+		if c != null:
+			for k in data.keys():
+				_set_prop_safe(c, str(k), data[k])
+			return c
+	return data.duplicate(true)
+
+func _dict_to_player(data: Dictionary):
+	if ClassDB.class_exists("Player"):
+		var p = ClassDB.instantiate("Player")
+		if p != null and p.has_method("from_dict"):
+			var res = p.from_dict(data)
+			return res if res != null else p
+		if p != null:
+			for k in data.keys():
+				_set_prop_safe(p, str(k), data[k])
+			return p
+	return data.duplicate(true)
+
+func _read_raw(item, key: String, default_val):
+	if item is Dictionary:
+		return item.get(key, default_val)
+	if item is Object:
+		for prop in item.get_property_list():
+			if str(prop.get("name", "")) == key:
+				return item.get(key)
+	return default_val
+
+func _read_str(item, key: String, default_val: String) -> String:
+	var v = _read_raw(item, key, default_val)
+	return str(v) if v != null else default_val
+
+func _read_int(item, key: String, default_val: int) -> int:
+	var v = _read_raw(item, key, default_val)
+	return int(v) if v != null else default_val
+
+func _read_bool(item, key: String, default_val: bool) -> bool:
+	var v = _read_raw(item, key, default_val)
+	return bool(v) if v != null else default_val
+
+func _write_str_safe(item, key: String, value: String) -> void:
+	if item is Dictionary:
+		item[key] = value
+	elif item is Object:
+		for prop in item.get_property_list():
+			if str(prop.get("name", "")) == key:
+				item.set(key, value)
+				return
+
+func _add_int_safe(item, key: String, delta: int) -> void:
+	var cur := _read_int(item, key, 0)
+	var next_val := cur + delta
+	if item is Dictionary:
+		item[key] = next_val
+	elif item is Object:
+		for prop in item.get_property_list():
+			if str(prop.get("name", "")) == key:
+				item.set(key, next_val)
+				return
+
+func _set_prop_safe(obj: Object, prop_name: String, value) -> void:
+	for prop in obj.get_property_list():
+		if str(prop.get("name", "")) == prop_name:
+			obj.set(prop_name, value)
+			return
