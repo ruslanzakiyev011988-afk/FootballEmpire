@@ -1,0 +1,16 @@
+{
+  "leagues": [
+    { "id": "ESP_D1", "country_id": "ESP", "level": 1, "name": "LaLiga EA Sports", "reputation": 92 },
+    { "id": "ESP_D2", "country_id": "ESP", "level": 2, "name": "LaLiga Hypermotion", "reputation": 74 },
+    { "id": "ESP_D3", "country_id": "ESP", "level": 3, "name": "Primera Federación", "reputation": 61 },
+    { "id": "ESP_D4", "country_id": "ESP", "level": 4, "name": "Segunda Federación", "reputation": 52 },
+    { "id": "ENG_D1", "country_id": "ENG", "level": 1, "name": "Premier League", "reputation": 95 },
+    { "id": "RUS_D1", "country_id": "RUS", "level": 1, "name": "Премьер-Лига", "reputation": 72 },
+    { "id": "RUS_D2", "country_id": "RUS", "level": 2, "name": "Первая Лига", "reputation": 58 },
+    { "id": "AZE_D1", "country_id": "AZE", "level": 1, "name": "Премьер-Лига Азербайджана", "reputation": 60 },
+    { "id": "AZE_D2", "country_id": "AZE", "level": 2, "name": "Первый Дивизион Азербайджана", "reputation": 46 },
+    { "id": "TUR_D1", "country_id": "TUR", "level": 1, "name": "Süper Lig", "reputation": 75 },
+    { "id": "NED_D1", "country_id": "NED", "level": 1, "name": "Eredivisie", "reputation": 78 },
+    { "id": "CAN_D1", "country_id": "CAN", "level": 1, "name": "Canadian Premier League", "reputation": 57 }
+  ]
+}
