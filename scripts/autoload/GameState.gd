@@ -5,7 +5,7 @@ signal state_changed
 var mode: String = "club_owner"
 var coach_name: String = "Главный тренер"
 var active_league_id: String = "eng_1"
-var active_club_id: String = "eng_1_club_1"
+var active_club_id: String = ""
 var current_year: int = 2026
 var current_day: int = 1
 var season_week: int = 1
@@ -25,7 +25,7 @@ const DEFAULT_LEAGUES := [
 	{"id": "esp_1", "name": "Испания — Ла Лига", "country_id": "spain", "tier": 1, "club_count": 20},
 	{"id": "esp_2", "name": "Испания — Сегунда", "country_id": "spain", "tier": 2, "club_count": 20},
 	{"id": "esp_3", "name": "Испания — Примера РФЕФ", "country_id": "spain", "tier": 3, "club_count": 20},
-	{"id": "esp_4", "name": "Испания — Сегунда РФЕФ", "country_id": "spain", "tier": 4, "club_count": 20},
+	{"id": "esp_4", "name": "Испания — Сегунда РФЕФ", "country_id": "spain", "tier": 4, "club_count": 18},
 
 	{"id": "ita_1", "name": "Италия — Серия А", "country_id": "italy", "tier": 1, "club_count": 20},
 	{"id": "ita_2", "name": "Италия — Серия B", "country_id": "italy", "tier": 2, "club_count": 20},
@@ -39,9 +39,17 @@ const DEFAULT_LEAGUES := [
 
 	{"id": "fra_1", "name": "Франция — Лига 1", "country_id": "france", "tier": 1, "club_count": 18},
 	{"id": "fra_2", "name": "Франция — Лига 2", "country_id": "france", "tier": 2, "club_count": 18},
+	{"id": "fra_3", "name": "Франция — Насьональ", "country_id": "france", "tier": 3, "club_count": 18},
+
 	{"id": "por_1", "name": "Португалия — Примейра", "country_id": "portugal", "tier": 1, "club_count": 18},
+	{"id": "por_2", "name": "Португалия — Сегунда", "country_id": "portugal", "tier": 2, "club_count": 18},
+
 	{"id": "ned_1", "name": "Нидерланды — Эредивизи", "country_id": "netherlands", "tier": 1, "club_count": 18},
+	{"id": "ned_2", "name": "Нидерланды — Эрстедивизи", "country_id": "netherlands", "tier": 2, "club_count": 20},
+
 	{"id": "tur_1", "name": "Турция — Суперлига", "country_id": "turkey", "tier": 1, "club_count": 19},
+	{"id": "tur_2", "name": "Турция — 1. Лига", "country_id": "turkey", "tier": 2, "club_count": 20},
+
 	{"id": "sau_1", "name": "Саудовская Аравия — Про-лига", "country_id": "saudi_arabia", "tier": 1, "club_count": 18},
 	{"id": "bra_1", "name": "Бразилия — Серия А", "country_id": "brazil", "tier": 1, "club_count": 20},
 	{"id": "arg_1", "name": "Аргентина — Примера", "country_id": "argentina", "tier": 1, "club_count": 20},
@@ -56,11 +64,23 @@ const NAMED_CLUBS := {
 		"Борнмут", "Кристал Пэлас", "Вулверхэмптон", "Фулхэм", "Эвертон",
 		"Брентфорд", "Ноттингем Форест", "Лестер Сити", "Ипсвич Таун", "Саутгемптон"
 	],
+	"eng_2": [
+		"Лидс Юнайтед", "Бернли", "Шеффилд Юнайтед", "Вест Бромвич", "Сандерленд",
+		"Норвич Сити", "Мидлсбро", "Ковентри Сити", "Халл Сити", "Бристоль Сити",
+		"Суонси Сити", "Кардифф Сити", "Сток Сити", "Куинз Парк Рейнджерс", "Престон",
+		"Уотфорд", "Миллуолл", "Дерби Каунти", "Оксфорд Юнайтед", "Плимут Аргайл"
+	],
 	"esp_1": [
 		"Реал Мадрид", "Барселона", "Атлетико Мадрид", "Жирона", "Атлетик Бильбао",
 		"Реал Сосьедад", "Реал Бетис", "Вильярреал", "Валенсия", "Севилья",
 		"Осасуна", "Сельта", "Мальорка", "Хетафе", "Райо Вальекано",
 		"Алавес", "Эспаньол", "Лас-Пальмас", "Вальядолид", "Леганес"
+	],
+	"esp_2": [
+		"Гранада", "Альмерия", "Кадис", "Эльче", "Сарагоса",
+		"Спортинг Хихон", "Леванте", "Овьедо", "Расинг Сантандер", "Бургос",
+		"Тенерифе", "Эйбар", "Уэска", "Кордова", "Депортиво Ла-Корунья",
+		"Малага", "Кастельон", "Альбасете", "Мирандес", "Картахена"
 	],
 	"ita_1": [
 		"Интер", "Милан", "Ювентус", "Аталанта", "Болонья",
@@ -68,11 +88,23 @@ const NAMED_CLUBS := {
 		"Дженоа", "Монца", "Верона", "Лечче", "Удинезе",
 		"Кальяри", "Эмполи", "Парма", "Комо", "Венеция"
 	],
+	"ita_2": [
+		"Сассуоло", "Салернитана", "Фрозиноне", "Кремонезе", "Палермо",
+		"Сампдория", "Бари", "Читтаделла", "Модена", "Зюдтироль",
+		"Реджана", "Козенца", "Специя", "Катандзаро", "Пиза",
+		"Мантова", "Чезена", "Каррарезе", "Брешиа", "Юве Стабия"
+	],
 	"ger_1": [
 		"Байер Леверкузен", "Бавария", "Штутгарт", "РБ Лейпциг", "Боруссия Дортмунд",
 		"Айнтрахт Франкфурт", "Хоффенхайм", "Хайденхайм", "Вердер", "Фрайбург",
 		"Аугсбург", "Вольфсбург", "Майнц 05", "Боруссия М", "Унион Берлин",
 		"Бохум", "Санкт-Паули", "Хольштайн Киль"
+	],
+	"ger_2": [
+		"Кёльн", "Дармштадт 98", "Гамбург", "Фортуна Дюссельдорф", "Карлсруэ",
+		"Ганновер 96", "Падерборн", "Гройтер Фюрт", "Герта Берлин", "Шальке 04",
+		"Эльферсберг", "Нюрнберг", "Кайзерслаутерн", "Магдебург", "Айнтрахт Брауншвейг",
+		"Ян Регенсбург", "Пройссен Мюнстер", "Ульм"
 	],
 	"fra_1": [
 		"ПСЖ", "Монако", "Брест", "Лилль", "Ницца",
@@ -198,8 +230,8 @@ func _populate_all_leagues_with_clubs_and_players() -> void:
 
 			var tier_factor := maxi(1, 5 - tier)
 			var slot_bonus := maxi(0, total_slots - i)
-			var rep := clampi(48 + tier_factor * 9 + int(round(float(slot_bonus) * 0.65)), 42, 95)
-			var budget := (1200000 + tier_factor * 7500000 + slot_bonus * 650000)
+			var rep := clampi(46 + tier_factor * 9 + int(round(float(slot_bonus) * 0.65)), 40, 95)
+			var budget := 1200000 + tier_factor * 7500000 + slot_bonus * 650000
 
 			var club := {
 				"id": club_id,
@@ -223,7 +255,6 @@ func _populate_all_leagues_with_clubs_and_players() -> void:
 			}
 			clubs[club_id] = club
 
-			# Генерируем 11 игроков на клуб, чтобы состав был готов к матчу и тренировкам
 			for p_idx in range(11):
 				var pid := "p_%s_%d" % [club_id, p_idx + 1]
 				var ovr := clampi(rep + ((p_idx % 5) - 2) * 2, 45, 93)
@@ -284,6 +315,7 @@ func get_active_club():
 		return clubs[active_club_id]
 	for k in clubs.keys():
 		if clubs[k] != null:
+			active_club_id = str(k)
 			return clubs[k]
 	return {
 		"id": "default_club",
@@ -340,11 +372,19 @@ func create_and_select_custom_club(
 	equity_percent: float
 ):
 	var target_league := league_id if not league_id.strip_edges().is_empty() else active_league_id
+	var cid := "custom_club_%d_%d" % [Time.get_ticks_msec(), randi() % 9000 + 1000]
+	var league_title := target_league
+	for lg in leagues:
+		if lg is Dictionary and str(lg.get("id", "")) == target_league:
+			league_title = str(lg.get("name", target_league))
+			break
+
 	var club := {
-		"id": "custom_club_%d" % (randi() % 9000 + 1000),
+		"id": cid,
 		"name": club_name.strip_edges() if not club_name.strip_edges().is_empty() else "Empire United",
 		"country_id": country_id,
 		"league_id": target_league,
+		"league_name": league_title,
 		"city": city,
 		"stadium_name": stadium_name,
 		"budget": maxi(5000000, budget),
@@ -361,8 +401,25 @@ func create_and_select_custom_club(
 		"training_level": 1,
 		"stadium_capacity": 25000
 	}
-	var cid := str(club["id"])
 	clubs[cid] = club
+
+	var pos_list := ["GK", "CB", "LB", "RB", "CDM", "CM", "LW", "RW", "ST"]
+	var base_ovr := clampi(int(club["reputation"]), 65, 88)
+	for i in range(11):
+		var pid := "p_%s_%d" % [cid, i + 1]
+		players[pid] = {
+			"id": pid,
+			"full_name": "Игрок %s #%d" % [str(club["name"]), i + 1],
+			"age": 18 + (i % 14),
+			"position": str(pos_list[i % pos_list.size()]),
+			"overall": clampi(base_ovr + ((i % 3) - 1) * 2, 58, 92),
+			"potential": clampi(base_ovr + 6, 65, 95),
+			"wage": base_ovr * 1100,
+			"club_id": cid,
+			"is_academy": false,
+			"retired": false
+		}
+
 	select_club(cid)
 	_rebuild_schedule()
 	emit_signal("state_changed")
@@ -495,31 +552,3 @@ func _pick_opponent(my_club):
 
 func _read_raw(item, key: String, default_val):
 	if item is Dictionary:
-		return item.get(key, default_val)
-	if item is Object:
-		for prop in item.get_property_list():
-			if str(prop.get("name", "")) == key:
-				return item.get(key)
-	return default_val
-
-func _read_str(item, key: String, default_val: String) -> String:
-	var v = _read_raw(item, key, default_val)
-	return str(v) if v != null else default_val
-
-func _read_int(item, key: String, default_val: int) -> int:
-	var v = _read_raw(item, key, default_val)
-	return int(v) if v != null else default_val
-
-func _read_bool(item, key: String, default_val: bool) -> bool:
-	var v = _read_raw(item, key, default_val)
-	return bool(v) if v != null else default_val
-
-func _add_int_safe(item, key: String, delta: int) -> void:
-	var next_val := _read_int(item, key, 0) + delta
-	if item is Dictionary:
-		item[key] = next_val
-	elif item is Object:
-		for prop in item.get_property_list():
-			if str(prop.get("name", "")) == key:
-				item.set(key, next_val)
-				return
