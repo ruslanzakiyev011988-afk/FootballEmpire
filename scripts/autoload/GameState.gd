@@ -321,6 +321,7 @@ func recruit_academy_player() -> Dictionary:
 			p_name, pos, ovr, pot, str(club.get("name", "Клуб"))
 		]
 	}
+
 func run_club_training() -> Dictionary:
 	var club: Dictionary = get_active_club()
 	var cid := str(club.get("id", ""))
