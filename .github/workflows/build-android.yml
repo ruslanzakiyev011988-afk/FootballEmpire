@@ -46,6 +46,7 @@ jobs:
           else
             cp -r templates_tmp/* "$TPL_DIR/"
           fi
+          ls -la "$TPL_DIR"
           rm -rf godot godot.zip templates.tpz templates_tmp
 
       - name: Configure Android SDK path and keystore for debug APK
@@ -54,7 +55,7 @@ jobs:
           KS_PATH="$HOME/.android/debug.keystore"
           mkdir -p "$HOME/.config/godot" "$HOME/.android"
 
-          keytool -genkeypair -v -keystore "$KS_PATH" \
+          "$JAVA_HOME/bin/keytool" -genkeypair -v -keystore "$KS_PATH" \
             -storepass android -alias androiddebugkey -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
@@ -87,6 +88,7 @@ jobs:
           ANDROID_HOME: /home/runner/android-sdk
           ANDROID_SDK_ROOT: /home/runner/android-sdk
         run: |
+          ls -la "$HOME/.android/debug.keystore" "$HOME/android-sdk"
           mkdir -p build
           godot --headless --export-debug "Android" build/FootballEmpire.apk
 
