@@ -20,13 +20,14 @@ jobs:
 
       - name: Install Android SDK components
         run: |
-          mkdir -p android-sdk/cmdline-tools
+          SDK_DIR="$HOME/android-sdk"
+          mkdir -p "$SDK_DIR/cmdline-tools"
           curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
-          unzip -q cmdline-tools.zip -d android-sdk/cmdline-tools
-          mv android-sdk/cmdline-tools/cmdline-tools android-sdk/cmdline-tools/latest
+          unzip -q cmdline-tools.zip -d "$SDK_DIR/cmdline-tools"
+          mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
           rm -f cmdline-tools.zip
-          yes | android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=android-sdk --licenses >/dev/null
-          android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=android-sdk "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses >/dev/null
+          "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Download Godot and Android Export Templates
         run: |
@@ -45,38 +46,46 @@ jobs:
           else
             cp -r templates_tmp/* "$TPL_DIR/"
           fi
-          ls -la "$TPL_DIR"
           rm -rf godot godot.zip templates.tpz templates_tmp
 
       - name: Configure Android SDK path and keystore for debug APK
         run: |
+          SDK_DIR="$HOME/android-sdk"
+          KS_PATH="$HOME/.android/debug.keystore"
           mkdir -p "$HOME/.config/godot" "$HOME/.android"
-          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+
+          keytool -genkeypair -v -keystore "$KS_PATH" \
             -storepass android -alias androiddebugkey -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
+
           python3 - <<'PY'
           import os
           from pathlib import Path
           home = os.environ["HOME"]
+          ks = f"{home}/.android/debug.keystore"
           cfg = Path("export_presets.cfg")
           text = cfg.read_text(encoding="utf-8")
-          text = text.replace('keystore/debug=""', f'keystore/debug="{home}/.android/debug.keystore"')
+          text = text.replace('keystore/debug=""', f'keystore/debug="{ks}"')
           text = text.replace('keystore/debug_user=""', 'keystore/debug_user="androiddebugkey"')
           text = text.replace('keystore/debug_password=""', 'keystore/debug_password="android"')
           cfg.write_text(text, encoding="utf-8")
           PY
+
           cat <<EOF > "$HOME/.config/godot/editor_settings-4.3.tres"
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
-          export/android/android_sdk_path = "${GITHUB_WORKSPACE}/android-sdk"
-          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
+          export/android/android_sdk_path = "${SDK_DIR}"
+          export/android/debug_keystore = "${KS_PATH}"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
 
       - name: Export Android APK
+        env:
+          ANDROID_HOME: /home/runner/android-sdk
+          ANDROID_SDK_ROOT: /home/runner/android-sdk
         run: |
           mkdir -p build
           godot --headless --export-debug "Android" build/FootballEmpire.apk
