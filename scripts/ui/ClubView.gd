@@ -10,8 +10,19 @@ const MENU_SCENE_PATHS := [
 	"res://Scenes/MainMenu.tscn",
 	"res://MainMenu.tscn"
 ]
+const BG_IMAGE_PATHS := [
+	"res://assets/bg_stadium.png",
+	"res://assets/bg_stadium.jpg",
+	"res://assets/bg_stadium.webp"
+]
+const AVATAR_IMAGE_PATHS := [
+	"res://assets/app_icon.png",
+	"res://assets/avatar.png",
+	"res://icon.png"
+]
 
 var _root_vbox: VBoxContainer
+var _avatar_rect: TextureRect
 var _status_label: Label
 var _fixture_label: Label
 var _feedback_label: Label
@@ -26,29 +37,50 @@ var _custom_club_seq: int = 1
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_build_club_ui()
 	var gs := _gs()
-	if gs != null:
-		if ("clubs" in gs and gs.clubs is Dictionary and gs.clubs.is_empty()) and gs.has_method("load_seed_data"):
-			gs.load_seed_data()
-		if ("transfer_market" in gs and gs.transfer_market is Array and gs.transfer_market.is_empty()) and gs.has_method("refresh_transfer_market"):
-			gs.refresh_transfer_market()
-		if gs.has_signal("state_changed") and not gs.state_changed.is_connected(_refresh_club_view):
-			gs.state_changed.connect(_refresh_club_view)
+	if gs != null and gs.has_method("ensure_world_ready"):
+		gs.ensure_world_ready(false)
+	_build_club_ui()
+	if gs != null and gs.has_signal("state_changed") and not gs.state_changed.is_connected(_refresh_club_view):
+		gs.state_changed.connect(_refresh_club_view)
 	_rebuild_league_buttons()
 	_rebuild_club_buttons()
 	_rebuild_market_buttons()
 	_refresh_club_view()
 
+func _load_texture_from_paths(paths: Array) -> Texture2D:
+	for p in paths:
+		if ResourceLoader.exists(str(p)):
+			var loaded = ResourceLoader.load(str(p))
+			if loaded is Texture2D:
+				return loaded
+	return null
+
 func _build_club_ui() -> void:
 	for child in get_children():
 		child.visible = false
 
-	var bg := ColorRect.new()
-	bg.color = Color(0.07, 0.09, 0.13, 1.0)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(bg)
+	var base_bg := ColorRect.new()
+	base_bg.color = Color(0.05, 0.08, 0.12, 1.0)
+	base_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base_bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(base_bg)
+
+	var bg_tex := _load_texture_from_paths(BG_IMAGE_PATHS)
+	if bg_tex != null:
+		var bg_view := TextureRect.new()
+		bg_view.texture = bg_tex
+		bg_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bg_view)
+
+	var scrim := ColorRect.new()
+	scrim.color = Color(0.04, 0.07, 0.11, 0.72)
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(scrim)
 
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -64,26 +96,50 @@ func _build_club_ui() -> void:
 	_root_vbox.add_theme_constant_override("separation", 18)
 	scroll.add_child(_root_vbox)
 
+	var top_card := PanelContainer.new()
+	top_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_card.add_theme_stylebox_override("panel", _make_card_style(Color(0.10, 0.15, 0.23, 0.88), Color(0.95, 0.82, 0.36, 0.55)))
+	_root_vbox.add_child(top_card)
+
+	var top_row := HBoxContainer.new()
+	top_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_theme_constant_override("separation", 18)
+	top_card.add_child(top_row)
+
+	var av_tex := _load_texture_from_paths(AVATAR_IMAGE_PATHS)
+	_avatar_rect = TextureRect.new()
+	_avatar_rect.texture = av_tex
+	_avatar_rect.custom_minimum_size = Vector2(140, 140)
+	_avatar_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_avatar_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	top_row.add_child(_avatar_rect)
+
+	var info_col := VBoxContainer.new()
+	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_col.add_theme_constant_override("separation", 8)
+	top_row.add_child(info_col)
+
 	_status_label = Label.new()
 	_status_label.text = "Football Empire v0.2.0"
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status_label.add_theme_font_size_override("font_size", 42)
-	_root_vbox.add_child(_status_label)
+	_status_label.add_theme_font_size_override("font_size", 38)
+	info_col.add_child(_status_label)
 
 	_fixture_label = Label.new()
 	_fixture_label.text = "Следующий матч: —"
 	_fixture_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_fixture_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_fixture_label.add_theme_font_size_override("font_size", 36)
-	_root_vbox.add_child(_fixture_label)
+	_fixture_label.add_theme_color_override("font_color", Color(0.95, 0.86, 0.45, 1.0))
+	_fixture_label.add_theme_font_size_override("font_size", 32)
+	info_col.add_child(_fixture_label)
 
 	_feedback_label = Label.new()
 	_feedback_label.text = "Версия 0.2.0 готова к работе"
 	_feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_feedback_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_feedback_label.add_theme_color_override("font_color", Color(0.42, 0.98, 0.58, 1.0))
-	_feedback_label.add_theme_font_size_override("font_size", 36)
+	_feedback_label.add_theme_font_size_override("font_size", 32)
 	_root_vbox.add_child(_feedback_label)
 
 	_add_section_header("ДЕЙСТВИЯ")
@@ -94,14 +150,14 @@ func _build_club_ui() -> void:
 	act_flow.add_theme_constant_override("v_separation", 16)
 	_root_vbox.add_child(act_flow)
 
-	act_flow.add_child(_make_action_btn("ТРАНСФЕРНЫЙ РЫНОК", Callable(self, "_on_toggle_market")))
-	act_flow.add_child(_make_action_btn("АКАДЕМИЯ", Callable(self, "_on_academy")))
-	act_flow.add_child(_make_action_btn("ТРЕНИРОВКА", Callable(self, "_on_train")))
-	act_flow.add_child(_make_action_btn("СОЗДАТЬ КЛУБ", Callable(self, "_on_create_club")))
-	act_flow.add_child(_make_action_btn("+7 ДНЕЙ", Callable(self, "_on_plus7")))
-	act_flow.add_child(_make_action_btn("МАТЧ", Callable(self, "_on_match")))
-	act_flow.add_child(_make_action_btn("СОХРАНИТЬ", Callable(self, "_on_save")))
-	act_flow.add_child(_make_action_btn("В МЕНЮ", Callable(self, "_on_menu")))
+	act_flow.add_child(_make_styled_btn("ТРАНСФЕРНЫЙ РЫНОК", Callable(self, "_on_toggle_market"), Color(0.14, 0.34, 0.54, 0.92)))
+	act_flow.add_child(_make_styled_btn("АКАДЕМИЯ", Callable(self, "_on_academy"), Color(0.14, 0.42, 0.26, 0.92)))
+	act_flow.add_child(_make_styled_btn("ТРЕНИРОВКА", Callable(self, "_on_train"), Color(0.22, 0.28, 0.44, 0.92)))
+	act_flow.add_child(_make_styled_btn("СОЗДАТЬ КЛУБ", Callable(self, "_on_create_club"), Color(0.45, 0.32, 0.10, 0.92)))
+	act_flow.add_child(_make_styled_btn("+7 ДНЕЙ", Callable(self, "_on_plus7"), Color(0.18, 0.24, 0.34, 0.92)))
+	act_flow.add_child(_make_styled_btn("МАТЧ", Callable(self, "_on_match"), Color(0.12, 0.48, 0.24, 0.95)))
+	act_flow.add_child(_make_styled_btn("СОХРАНИТЬ", Callable(self, "_on_save"), Color(0.16, 0.28, 0.46, 0.92)))
+	act_flow.add_child(_make_styled_btn("В МЕНЮ", Callable(self, "_on_menu"), Color(0.28, 0.16, 0.18, 0.92)))
 
 	_market_panel = VBoxContainer.new()
 	_market_panel.visible = false
@@ -109,21 +165,31 @@ func _build_club_ui() -> void:
 	_market_panel.add_theme_constant_override("separation", 14)
 	_root_vbox.add_child(_market_panel)
 
+	var m_card := PanelContainer.new()
+	m_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m_card.add_theme_stylebox_override("panel", _make_card_style(Color(0.08, 0.14, 0.22, 0.90), Color(0.45, 0.88, 1.0, 0.65)))
+	_market_panel.add_child(m_card)
+
+	var m_inner := VBoxContainer.new()
+	m_inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m_inner.add_theme_constant_override("separation", 14)
+	m_card.add_child(m_inner)
+
 	var m_title := Label.new()
 	m_title.text = "ТРАНСФЕРНЫЙ РЫНОК — НАЖМИТЕ НА ИГРОКА ДЛЯ ПОКУПКИ:"
 	m_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	m_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m_title.add_theme_color_override("font_color", Color(0.45, 0.88, 1.0, 1.0))
-	m_title.add_theme_font_size_override("font_size", 36)
-	_market_panel.add_child(m_title)
+	m_title.add_theme_font_size_override("font_size", 34)
+	m_inner.add_child(m_title)
 
-	_market_panel.add_child(_make_action_btn("ОБНОВИТЬ РЫНОК", Callable(self, "_on_refresh_market")))
+	m_inner.add_child(_make_styled_btn("ОБНОВИТЬ РЫНОК", Callable(self, "_on_refresh_market"), Color(0.16, 0.36, 0.56, 0.92)))
 
 	_market_list_flow = HFlowContainer.new()
 	_market_list_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_market_list_flow.add_theme_constant_override("h_separation", 14)
 	_market_list_flow.add_theme_constant_override("v_separation", 14)
-	_market_panel.add_child(_market_list_flow)
+	m_inner.add_child(_market_list_flow)
 
 	_add_section_header("ЛИГИ")
 
@@ -143,33 +209,63 @@ func _build_club_ui() -> void:
 
 	_add_section_header("СОСТАВ КОМАНДЫ")
 
+	var sq_card := PanelContainer.new()
+	sq_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sq_card.add_theme_stylebox_override("panel", _make_card_style(Color(0.08, 0.11, 0.16, 0.86), Color(0.35, 0.55, 0.75, 0.45)))
+	_root_vbox.add_child(sq_card)
+
 	_squad_text = RichTextLabel.new()
 	_squad_text.bbcode_enabled = false
 	_squad_text.scroll_following = false
-	_squad_text.custom_minimum_size = Vector2(0, 460)
+	_squad_text.custom_minimum_size = Vector2(0, 440)
 	_squad_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_squad_text.add_theme_font_size_override("normal_font_size", 34)
-	_root_vbox.add_child(_squad_text)
+	_squad_text.add_theme_font_size_override("normal_font_size", 32)
+	sq_card.add_child(_squad_text)
 
 	_add_section_header("ТАБЛИЦА ЛИГИ")
+
+	var st_card := PanelContainer.new()
+	st_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	st_card.add_theme_stylebox_override("panel", _make_card_style(Color(0.08, 0.11, 0.16, 0.86), Color(0.95, 0.82, 0.36, 0.40)))
+	_root_vbox.add_child(st_card)
 
 	_standings_text = RichTextLabel.new()
 	_standings_text.bbcode_enabled = false
 	_standings_text.scroll_following = false
-	_standings_text.custom_minimum_size = Vector2(0, 420)
+	_standings_text.custom_minimum_size = Vector2(0, 400)
 	_standings_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_standings_text.add_theme_font_size_override("normal_font_size", 32)
-	_root_vbox.add_child(_standings_text)
+	_standings_text.add_theme_font_size_override("normal_font_size", 30)
+	st_card.add_child(_standings_text)
+
+func _make_card_style(bg_col: Color, border_col: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg_col
+	sb.border_color = border_col
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(16)
+	sb.set_content_margin_all(16)
+	return sb
 
 func _add_section_header(title_text: String) -> void:
 	var lbl := Label.new()
 	lbl.text = title_text
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.34, 1.0))
-	lbl.add_theme_font_size_override("font_size", 38)
+	lbl.add_theme_font_size_override("font_size", 36)
 	_root_vbox.add_child(lbl)
 
-func _make_action_btn(caption: String, cb: Callable) -> Button:
+func _make_styled_btn(caption: String, cb: Callable, tint: Color = Color(0.16, 0.22, 0.32, 0.90)) -> Button:
+	var normal_sb := StyleBoxFlat.new()
+	normal_sb.bg_color = tint
+	normal_sb.border_color = Color(0.96, 0.84, 0.38, 0.55)
+	normal_sb.set_border_width_all(2)
+	normal_sb.set_corner_radius_all(14)
+	normal_sb.set_content_margin_all(14)
+
+	var active_sb := normal_sb.duplicate()
+	active_sb.bg_color = tint.lightened(0.14)
+	active_sb.border_color = Color(1.0, 0.90, 0.45, 0.95)
+
 	var btn := Button.new()
 	btn.text = caption
 	btn.disabled = false
@@ -177,7 +273,10 @@ func _make_action_btn(caption: String, cb: Callable) -> Button:
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(320, 145)
-	btn.add_theme_font_size_override("font_size", 38)
+	btn.add_theme_font_size_override("font_size", 36)
+	btn.add_theme_stylebox_override("normal", normal_sb)
+	btn.add_theme_stylebox_override("hover", active_sb)
+	btn.add_theme_stylebox_override("pressed", active_sb)
 	btn.pressed.connect(cb)
 	return btn
 
@@ -196,15 +295,17 @@ func _rebuild_league_buttons() -> void:
 			continue
 		var lid := str(lg.get("id", ""))
 		var lname := str(lg.get("name", lid))
-		var mark := "[✓] " if lid == cur_lid else ""
-		var btn := _make_action_btn(mark + lname, func():
+		var is_sel := lid == cur_lid
+		var prefix := "[✓] " if is_sel else ""
+		var tint := Color(0.15, 0.40, 0.25, 0.95) if is_sel else Color(0.14, 0.20, 0.30, 0.88)
+		var btn := _make_styled_btn(prefix + lname, func():
 			gs.select_league(lid)
 			_feedback_label.text = "Лига: %s" % lname
 			_rebuild_league_buttons()
 			_rebuild_club_buttons()
 			_rebuild_market_buttons()
 			_refresh_club_view()
-		)
+		, tint)
 		_league_flow.add_child(btn)
 
 func _rebuild_club_buttons() -> void:
@@ -221,14 +322,16 @@ func _rebuild_club_buttons() -> void:
 		var cid := str(cl.get("id", ""))
 		var cname := str(cl.get("name", cid))
 		var rep := int(cl.get("reputation", 70))
-		var mark := "★ " if cid == cur_cid else ""
-		var btn := _make_action_btn("%s%s (Р%d)" % [mark, cname, rep], func():
+		var is_sel := cid == cur_cid
+		var mark := "★ " if is_sel else ""
+		var tint := Color(0.42, 0.30, 0.08, 0.95) if is_sel else Color(0.13, 0.19, 0.28, 0.88)
+		var btn := _make_styled_btn("%s%s (Р%d)" % [mark, cname, rep], func():
 			gs.select_club(cid)
 			_feedback_label.text = "Клуб: %s" % cname
 			_rebuild_club_buttons()
 			_rebuild_market_buttons()
 			_refresh_club_view()
-		)
+		, tint)
 		_club_flow.add_child(btn)
 
 func _rebuild_market_buttons() -> void:
@@ -237,7 +340,11 @@ func _rebuild_market_buttons() -> void:
 	for ch in _market_list_flow.get_children():
 		ch.queue_free()
 	var gs := _gs()
-	if gs == null or not ("transfer_market" in gs) or not (gs.transfer_market is Array):
+	if gs == null:
+		return
+	if ("transfer_market" in gs and gs.transfer_market is Array and gs.transfer_market.is_empty()) and gs.has_method("refresh_transfer_market"):
+		gs.refresh_transfer_market()
+	if not ("transfer_market" in gs) or not (gs.transfer_market is Array):
 		return
 	for item in gs.transfer_market:
 		if not (item is Dictionary):
@@ -249,14 +356,14 @@ func _rebuild_market_buttons() -> void:
 		var ovr := int(item.get("overall", 70))
 		var pot := int(item.get("potential", 80))
 		var val := int(item.get("value", 1000000))
-		var btn := _make_action_btn(
+		var btn := _make_styled_btn(
 			"%s (%s, %d л.)\nOVR %d / Пот %d | $%d" % [pname, pos, age, ovr, pot, val],
 			func():
 				var res: Dictionary = gs.buy_market_player(mid)
 				_feedback_label.text = str(res.get("message", ""))
 				_rebuild_market_buttons()
 				_refresh_club_view()
-		)
+		, Color(0.12, 0.28, 0.44, 0.92))
 		_market_list_flow.add_child(btn)
 
 func _on_toggle_market() -> void:
@@ -351,6 +458,8 @@ func _refresh_club_view() -> void:
 	var gs := _gs()
 	if gs == null:
 		return
+	if gs.has_method("ensure_world_ready"):
+		gs.ensure_world_ready(false)
 	var club = gs.get_active_club() if gs.has_method("get_active_club") else {}
 	if not (club is Dictionary) or club.is_empty():
 		return
