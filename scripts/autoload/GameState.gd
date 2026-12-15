@@ -40,26 +40,13 @@ const LAST_NAMES := [
 const DEFAULT_LEAGUES := [
 	{"id": "eng_1", "name": "Англия — Премьер-лига", "country_id": "england", "tier": 1, "club_count": 20},
 	{"id": "eng_2", "name": "Англия — Чемпионшип", "country_id": "england", "tier": 2, "club_count": 20},
-	{"id": "eng_3", "name": "Англия — Первая лига", "country_id": "england", "tier": 3, "club_count": 20},
-	{"id": "eng_4", "name": "Англия — Вторая лига", "country_id": "england", "tier": 4, "club_count": 20},
-
 	{"id": "esp_1", "name": "Испания — Ла Лига", "country_id": "spain", "tier": 1, "club_count": 20},
 	{"id": "esp_2", "name": "Испания — Сегунда", "country_id": "spain", "tier": 2, "club_count": 20},
-	{"id": "esp_3", "name": "Испания — Примера РФЕФ", "country_id": "spain", "tier": 3, "club_count": 20},
-	{"id": "esp_4", "name": "Испания — Сегунда РФЕФ", "country_id": "spain", "tier": 4, "club_count": 18},
-
 	{"id": "ita_1", "name": "Италия — Серия А", "country_id": "italy", "tier": 1, "club_count": 20},
 	{"id": "ita_2", "name": "Италия — Серия B", "country_id": "italy", "tier": 2, "club_count": 20},
-	{"id": "ita_3", "name": "Италия — Серия C", "country_id": "italy", "tier": 3, "club_count": 20},
-	{"id": "ita_4", "name": "Италия — Серия D", "country_id": "italy", "tier": 4, "club_count": 18},
-
 	{"id": "ger_1", "name": "Германия — Бундеслига", "country_id": "germany", "tier": 1, "club_count": 18},
 	{"id": "ger_2", "name": "Германия — 2. Бундеслига", "country_id": "germany", "tier": 2, "club_count": 18},
-	{"id": "ger_3", "name": "Германия — 3. Лига", "country_id": "germany", "tier": 3, "club_count": 20},
-	{"id": "ger_4", "name": "Германия — Регионаллига", "country_id": "germany", "tier": 4, "club_count": 18},
-
 	{"id": "fra_1", "name": "Франция — Лига 1", "country_id": "france", "tier": 1, "club_count": 18},
-	{"id": "fra_2", "name": "Франция — Лига 2", "country_id": "france", "tier": 2, "club_count": 18},
 	{"id": "por_1", "name": "Португалия — Примейра", "country_id": "portugal", "tier": 1, "club_count": 18},
 	{"id": "ned_1", "name": "Нидерланды — Эредивизи", "country_id": "netherlands", "tier": 1, "club_count": 18},
 	{"id": "tur_1", "name": "Турция — Суперлига", "country_id": "turkey", "tier": 1, "club_count": 19},
@@ -160,7 +147,13 @@ const CITY_PREFIXES := [
 ]
 
 func _ready() -> void:
-	load_seed_data()
+	ensure_world_ready(false)
+
+func ensure_world_ready(force_reset: bool = false) -> void:
+	if force_reset or leagues.is_empty() or clubs.is_empty() or players.is_empty():
+		load_seed_data()
+	elif transfer_market.is_empty():
+		refresh_transfer_market()
 
 func make_player_name(seed_num: int) -> String:
 	var fn := str(FIRST_NAMES[abs(seed_num) % FIRST_NAMES.size()])
@@ -291,7 +284,7 @@ func refresh_transfer_market() -> void:
 		var ovr := clampi(base_rep + randi_range(-6, 5), 62, 91)
 		var pot := clampi(ovr + randi_range(1, 7), ovr, 96)
 		var fee := ovr * ovr * 650
-		var m_id := "mkt_%d_%d_%d" % [current_year, season_week, i + 1]
+		var m_id := "mkt_%d_%d_%d_%d" % [current_year, season_week, i + 1, randi() % 10000]
 		transfer_market.append({
 			"id": m_id,
 			"full_name": make_player_name(randi_range(1000, 99999) + i * 31),
@@ -338,6 +331,8 @@ func buy_market_player(market_player_id: String) -> Dictionary:
 		}
 		players[pid] = new_player
 		transfer_market.remove_at(idx)
+		if transfer_market.is_empty():
+			refresh_transfer_market()
 		emit_signal("state_changed")
 		return {
 			"ok": true,
@@ -545,4 +540,23 @@ func create_and_select_custom_club(
 		"academy_level": 1,
 		"training_level": 1,
 		"stadium_capacity": 25000
-	
+	}
+	clubs[cid] = club
+
+	var pos_list := ["GK", "CB", "LB", "RB", "CDM", "CM", "LW", "RW", "ST"]
+	var base_ovr := clampi(int(club["reputation"]), 65, 88)
+	for i in range(11):
+		var pid := "p_%s_%d" % [cid, i + 1]
+		var ovr := clampi(base_ovr + ((i % 3) - 1) * 2, 58, 92)
+		players[pid] = {
+			"id": pid,
+			"full_name": make_player_name(randi_range(1000, 99999) + i * 17),
+			"age": 18 + (i % 14),
+			"position": str(pos_list[i % pos_list.size()]),
+			"overall": ovr,
+			"potential": clampi(ovr + 6, 65, 95),
+			"wage": base_ovr * 1100,
+			"value": ovr * ovr * 900,
+			"club_id": cid,
+			"is_academy": false,
+			
