@@ -1,270 +1,198 @@
 extends Control
 
 const CLUB_SCENE_PATH := "res://scenes/ClubView.tscn"
+const MENU_SCENE_PATH := "res://scenes/MainMenu.tscn"
 
-var tactic: String = "balanced"
-var minute: int = 0
-var home_goals: int = 0
-var away_goals: int = 0
-var match_finished: bool = false
-var opponent_club = null
-var events_log: Array[String] = []
-
+var _root_vbox: VBoxContainer
 var _title_label: Label
-var _log_label: RichTextLabel
-var _tactic_btn: Button
-var _fast_btn: Button
-var _step_btn: Button
-var _advice_btn: Button
-var _back_btn: Button
+var _tactic_label: Label
+var _events_text: RichTextLabel
+
+var _tactic: String = "balanced"
+var _last_score_text: String = "Матч ещё не сыгран"
 
 func _ready() -> void:
-	_bind_ui()
-	_init_match()
-	_apply_chunky_ui()
-	_refresh_ui()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_match_ui()
+	_refresh_match_header()
 
-func _bind_ui() -> void:
-	_title_label = _find_label(["TopBar/Title", "TitleLabel", "Header/Title", "MatchTitle"])
-	_log_label = _find_richtext(["Log", "EventsLog", "MatchLog", "CenterPanel/Log", "VBoxContainer/Log"])
-	if _log_label == null:
-		var lbl := _find_label(["Log", "EventsLog", "MatchLog", "CenterPanel/Label", "VBoxContainer/Label"])
-		if lbl != null:
-			_log_label = RichTextLabel.new()
-			_log_label.bbcode_enabled = false
-			_log_label.scroll_following = true
-			_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			var parent := lbl.get_parent()
-			if parent != null:
-				parent.add_child(_log_label)
-				lbl.visible = false
+func _build_match_ui() -> void:
+	for child in get_children():
+		child.visible = false
 
-	_fast_btn = _find_button(["Быстрый матч", "FastMatch", "BtnFast", "SimFast"])
-	_step_btn = _find_button(["+15 мин", "Step15", "BtnStep", "Plus15"])
-	_tactic_btn = _find_button(["Тактика", "Tactic", "BtnTactic"])
-	_advice_btn = _find_button(["Совет капитана", "CaptainAdvice", "BtnCaptain", "Advice"])
-	_back_btn = _find_button(["К клубу", "BackToClub", "BtnBack", "Club", "Назад"])
+	var bg := ColorRect.new()
+	bg.color = Color(0.06, 0.09, 0.12, 1.0)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(bg)
 
-	if _fast_btn and not _fast_btn.pressed.is_connected(_on_fast_match_pressed):
-		_fast_btn.pressed.connect(_on_fast_match_pressed)
-	if _step_btn and not _step_btn.pressed.is_connected(_on_step_15_pressed):
-		_step_btn.pressed.connect(_on_step_15_pressed)
-	if _tactic_btn and not _tactic_btn.pressed.is_connected(_on_tactic_pressed):
-		_tactic_btn.pressed.connect(_on_tactic_pressed)
-	if _advice_btn and not _advice_btn.pressed.is_connected(_on_advice_pressed):
-		_advice_btn.pressed.connect(_on_advice_pressed)
-	if _back_btn and not _back_btn.pressed.is_connected(_on_back_to_club_pressed):
-		_back_btn.pressed.connect(_on_back_to_club_pressed)
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(scroll)
 
-func _apply_chunky_ui() -> void:
-	for child in find_children("*", "Button", true, false):
-		if child is Button:
-			var btn := child as Button
-			btn.custom_minimum_size = Vector2(200, 115)
-			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn.add_theme_font_size_override("font_size", 32)
+	_root_vbox = VBoxContainer.new()
+	_root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_root_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
+	_root_vbox.add_theme_constant_override("separation", 18)
+	scroll.add_child(_root_vbox)
 
-	if _title_label != null:
-		_title_label.add_theme_font_size_override("font_size", 32)
-	if _log_label != null:
-		_log_label.add_theme_font_size_override("normal_font_size", 28)
+	_title_label = Label.new()
+	_title_label.text = "МАТЧ"
+	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.add_theme_color_override("font_color", Color(0.98, 0.84, 0.34, 1.0))
+	_title_label.add_theme_font_size_override("font_size", 44)
+	_root_vbox.add_child(_title_label)
 
-func _init_match() -> void:
-	minute = 0
-	home_goals = 0
-	away_goals = 0
-	match_finished = false
-	events_log.clear()
+	_tactic_label = Label.new()
+	_tactic_label.text = "Тактика: Баланс"
+	_tactic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tactic_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tactic_label.add_theme_color_override("font_color", Color(0.45, 0.96, 0.62, 1.0))
+	_tactic_label.add_theme_font_size_override("font_size", 36)
+	_root_vbox.add_child(_tactic_label)
+
+	var btn_flow := HFlowContainer.new()
+	btn_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_flow.add_theme_constant_override("h_separation", 16)
+	btn_flow.add_theme_constant_override("v_separation", 16)
+	_root_vbox.add_child(btn_flow)
+
+	btn_flow.add_child(_make_match_btn("СЫГРАТЬ МАТЧ", Callable(self, "_on_play_match")))
+	btn_flow.add_child(_make_match_btn("ТАКТИКА: АТАКА", Callable(self, "_on_tactic_attack")))
+	btn_flow.add_child(_make_match_btn("ТАКТИКА: БАЛАНС", Callable(self, "_on_tactic_balanced")))
+	btn_flow.add_child(_make_match_btn("ТАКТИКА: ОБОРОНА", Callable(self, "_on_tactic_defense")))
+	btn_flow.add_child(_make_match_btn("НАЗАД В КЛУБ", Callable(self, "_on_back_to_club")))
+
+	var ev_lbl := Label.new()
+	ev_lbl.text = "ХОД И РЕЗУЛЬТАТ МАТЧА:"
+	ev_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ev_lbl.add_theme_font_size_override("font_size", 36)
+	_root_vbox.add_child(ev_lbl)
+
+	_events_text = RichTextLabel.new()
+	_events_text.bbcode_enabled = false
+	_events_text.scroll_following = false
+	_events_text.custom_minimum_size = Vector2(0, 480)
+	_events_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_events_text.add_theme_font_size_override("normal_font_size", 34)
+	_events_text.text = _last_score_text
+	_root_vbox.add_child(_events_text)
+
+func _make_match_btn(caption: String, cb: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = caption
+	btn.disabled = false
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(320, 145)
+	btn.add_theme_font_size_override("font_size", 40)
+	btn.pressed.connect(cb)
+	return btn
+
+func _refresh_match_header() -> void:
 	var gs := get_node_or_null("/root/GameState")
-	var my_club = gs.get_active_club() if (gs and gs.has_method("get_active_club")) else {"name": "Мой клуб"}
-	opponent_club = _pick_opponent(gs, my_club)
-	var my_name := _get_name(my_club, "Мой клуб")
-	var opp_name := _get_name(opponent_club, "Соперник")
-	events_log.append("Стартовый свисток! %s — %s" % [my_name, opp_name])
+	var club_name := "Ваш клуб"
+	if gs != null and gs.has_method("get_active_club"):
+		var c = gs.get_active_club()
+		if c is Dictionary:
+			club_name = str(c.get("name", club_name))
+	_title_label.text = "МАТЧ — %s" % club_name
+	var tac_ru := "Баланс"
+	if _tactic == "attack":
+		tac_ru = "Атака"
+	elif _tactic == "defense":
+		tac_ru = "Оборона"
+	_tactic_label.text = "Тактика: %s" % tac_ru
 
-func _on_step_15_pressed() -> void:
-	if match_finished:
-		_finish_and_apply_result()
-		return
-	var target := mini(90, minute + 15)
-	while minute < target and not match_finished:
-		minute += 1
-		_simulate_minute()
-	if minute >= 90 and not match_finished:
-		match_finished = true
-		events_log.append("Финальный свисток! Итоговый счёт: %d:%d" % [home_goals, away_goals])
-	_refresh_ui()
+func _on_tactic_attack() -> void:
+	_tactic = "attack"
+	_refresh_match_header()
 
-func _on_fast_match_pressed() -> void:
-	if match_finished:
-		_finish_and_apply_result()
-		if ResourceLoader.exists(CLUB_SCENE_PATH):
-			get_tree().change_scene_to_file(CLUB_SCENE_PATH)
-		return
-	while minute < 90:
-		minute += 1
-		_simulate_minute()
-	match_finished = true
-	events_log.append("Матч завершён! Итоговый счёт: %d:%d" % [home_goals, away_goals])
-	_refresh_ui()
+func _on_tactic_balanced() -> void:
+	_tactic = "balanced"
+	_refresh_match_header()
 
-func _on_tactic_pressed() -> void:
-	match tactic:
-		"balanced":
-			tactic = "attacking"
-			events_log.append("%d' Тактика: АТАКА (больше моментов, выше риск)." % minute)
-		"attacking":
-			tactic = "defensive"
-			events_log.append("%d' Тактика: ОБОРОНА (надёжный тыл)." % minute)
-		_:
-			tactic = "balanced"
-			events_log.append("%d' Тактика: БАЛАНС." % minute)
-	_refresh_ui()
+func _on_tactic_defense() -> void:
+	_tactic = "defense"
+	_refresh_match_header()
 
-func _on_advice_pressed() -> void:
+func _on_play_match() -> void:
 	var gs := get_node_or_null("/root/GameState")
-	var my_club = gs.get_active_club() if (gs and gs.has_method("get_active_club")) else null
-	var squad := _get_club_players(gs, _get_id(my_club, ""))
-	var captain_name := "Капитан"
-	if not squad.is_empty():
-		captain_name = _get_name(squad[0], "Капитан")
+	var my_name := "Ваш клуб"
+	var opp_name := "Соперник"
+	var hg := 0
+	var ag := 0
 
-	var tip := ""
-	if home_goals < away_goals:
-		tip = "%s: «Уступаем — переходим в АТАКУ и давим!»" % captain_name
-	elif home_goals > away_goals:
-		tip = "%s: «Впереди — садимся плотнее в ОБОРОНУ и ловим на контратаках.»" % captain_name
-	else:
-		tip = "%s: «Ничья. Держим темп и ждём свой шанс.»" % captain_name
-	events_log.append("%d' %s" % [minute, tip])
-	_refresh_ui()
+	if gs != null and gs.has_method("get_active_club"):
+		var c = gs.get_active_club()
+		if c is Dictionary:
+			my_name = str(c.get("name", my_name))
 
-func _on_back_to_club_pressed() -> void:
-	if minute > 0 or match_finished:
-		_finish_and_apply_result()
+	var bonus_atk := 0.004 if _tactic == "attack" else (-0.003 if _tactic == "defense" else 0.0)
+	var bonus_def := -0.004 if _tactic == "attack" else (0.004 if _tactic == "defense" else 0.0)
+
+	var log_lines: PackedStringArray = []
+	for minute in range(1, 91):
+		var p_home := clampf(0.015 + bonus_atk, 0.004, 0.055)
+		var p_away := clampf(0.013 + bonus_def, 0.004, 0.055)
+		var r := randf()
+		if r < p_home:
+			hg += 1
+			log_lines.append("%d' — ГОЛ! %s забивает!" % [minute, my_name])
+		elif r < p_home + p_away:
+			ag += 1
+			log_lines.append("%d' — ГОЛ! %s забивает." % [minute, opp_name])
+
+	if gs != null and gs.has_method("get_active_club"):
+		var club = gs.get_active_club()
+		if club is Dictionary:
+			opp_name = str(club.get("_last_opp_name", opp_name))
+			club["played"] = int(club.get("played", 0)) + 1
+			club["goals_for"] = int(club.get("goals_for", 0)) + hg
+			club["goals_against"] = int(club.get("goals_against", 0)) + ag
+			if hg > ag:
+				club["won"] = int(club.get("won", 0)) + 1
+				club["points"] = int(club.get("points", 0)) + 3
+				club["budget"] = int(club.get("budget", 0)) + 300000
+			elif hg < ag:
+				club["lost"] = int(club.get("lost", 0)) + 1
+				club["budget"] = int(club.get("budget", 0)) + 75000
+			else:
+				club["drawn"] = int(club.get("drawn", 0)) + 1
+				club["points"] = int(club.get("points", 0)) + 1
+				club["budget"] = int(club.get("budget", 0)) + 140000
+		if "last_match_report" in gs and gs.last_match_report is Dictionary:
+			gs.last_match_report = {
+				"opponent": opp_name,
+				"home_goals": hg,
+				"away_goals": ag
+			}
+		if gs.has_method("advance_days"):
+			gs.advance_days(7)
+		if gs.has_signal("state_changed"):
+			gs.emit_signal("state_changed")
+
+	var verdict := "НИЧЬЯ"
+	if hg > ag:
+		verdict = "ПОБЕДА!"
+	elif hg < ag:
+		verdict = "ПОРАЖЕНИЕ"
+
+	var header := "ИТОГ: %s %d:%d %s (%s)" % [my_name, hg, ag, opp_name, verdict]
+	if log_lines.is_empty():
+		log_lines.append("Моментов с голами не было — жёсткая борьба в центре поля.")
+	log_lines.push_front(header)
+	_last_score_text = "\n".join(log_lines)
+	_events_text.text = _last_score_text
+
+func _on_back_to_club() -> void:
 	if ResourceLoader.exists(CLUB_SCENE_PATH):
 		get_tree().change_scene_to_file(CLUB_SCENE_PATH)
-
-func _simulate_minute() -> void:
-	var gs := get_node_or_null("/root/GameState")
-	var my_club = gs.get_active_club() if (gs and gs.has_method("get_active_club")) else null
-	var my_ovr := _get_team_ovr(gs, _get_id(my_club, ""), _get_int(my_club, "reputation", 70))
-	var opp_ovr := _get_int(opponent_club, "reputation", 70) + 6
-
-	var attack_mod := 1.0
-	var defense_mod := 1.0
-	match tactic:
-		"attacking":
-			attack_mod = 1.32
-			defense_mod = 1.25
-		"defensive":
-			attack_mod = 0.78
-			defense_mod = 0.72
-
-	var my_chance := clampf((0.014 + float(my_ovr - opp_ovr) * 0.0005) * attack_mod, 0.004, 0.055)
-	var opp_chance := clampf((0.013 + float(opp_ovr - my_ovr) * 0.0005) * defense_mod, 0.004, 0.050)
-
-	var r := randf()
-	if r < my_chance:
-		home_goals += 1
-		var scorer := _pick_scorer(gs, _get_id(my_club, ""))
-		events_log.append("%d' ГОООЛ! %s! Счёт %d:%d" % [minute, scorer, home_goals, away_goals])
-	elif r < my_chance + opp_chance:
-		away_goals += 1
-		var opp_name := _get_name(opponent_club, "Соперник")
-		events_log.append("%d' Гол забивает %s. Счёт %d:%d" % [minute, opp_name, home_goals, away_goals])
-	elif randf() < 0.035:
-		events_log.append("%d' Опасный момент у ворот — вратарь тащит!" % minute)
-
-func _finish_and_apply_result() -> void:
-	var gs := get_node_or_null("/root/GameState")
-	if gs == null:
-		return
-	var my_club = gs.get_active_club() if gs.has_method("get_active_club") else null
-	var my_id := _get_id(my_club, "")
-	var opp_id := _get_id(opponent_club, "")
-
-	if my_club != null:
-		_add_int(my_club, "played", 1)
-		_add_int(my_club, "goals_for", home_goals)
-		_add_int(my_club, "goals_against", away_goals)
-		if home_goals > away_goals:
-			_add_int(my_club, "won", 1)
-			_add_int(my_club, "points", 3)
-			_add_int(my_club, "budget", 250000)
-		elif home_goals < away_goals:
-			_add_int(my_club, "lost", 1)
-			_add_int(my_club, "budget", 60000)
-		else:
-			_add_int(my_club, "drawn", 1)
-			_add_int(my_club, "points", 1)
-			_add_int(my_club, "budget", 120000)
-
-	if opponent_club != null:
-		_add_int(opponent_club, "played", 1)
-		_add_int(opponent_club, "goals_for", away_goals)
-		_add_int(opponent_club, "goals_against", home_goals)
-		if away_goals > home_goals:
-			_add_int(opponent_club, "won", 1)
-			_add_int(opponent_club, "points", 3)
-		elif away_goals < home_goals:
-			_add_int(opponent_club, "lost", 1)
-		else:
-			_add_int(opponent_club, "drawn", 1)
-			_add_int(opponent_club, "points", 1)
-
-	var sched := get_node_or_null("/root/ScheduleSystem")
-	if sched != null and "fixtures" in sched and sched.fixtures is Array:
-		for fx in sched.fixtures:
-			if fx is Dictionary and not bool(fx.get("played", false)):
-				var h := str(fx.get("home_id", ""))
-				var a := str(fx.get("away_id", ""))
-				if (h == my_id and a == opp_id) or (h == opp_id and a == my_id):
-					fx["played"] = true
-					fx["home_goals"] = home_goals
-					fx["away_goals"] = away_goals
-					break
-
-	if "last_match_report" in gs:
-		gs.last_match_report = {
-			"home_id": my_id,
-			"away_id": opp_id,
-			"home_goals": home_goals,
-			"away_goals": away_goals,
-			"opponent": _get_name(opponent_club, "Соперник"),
-			"tactic": tactic
-		}
-	if gs.has_signal("state_changed"):
-		gs.emit_signal("state_changed")
-
-func _refresh_ui() -> void:
-	var gs := get_node_or_null("/root/GameState")
-	var my_club = gs.get_active_club() if (gs and gs.has_method("get_active_club")) else null
-	var my_name := _get_name(my_club, "Клуб")
-	var opp_name := _get_name(opponent_club, "Соперник")
-
-	if _title_label:
-		_title_label.text = "Матч (%d') | %s %d:%d %s" % [minute, my_name, home_goals, away_goals, opp_name]
-
-	if _tactic_btn:
-		match tactic:
-			"attacking":
-				_tactic_btn.text = "Тактика: Атака"
-			"defensive":
-				_tactic_btn.text = "Тактика: Оборона"
-			_:
-				_tactic_btn.text = "Тактика: Баланс"
-
-	if _fast_btn:
-		_fast_btn.text = "К клубу (итог)" if match_finished else "Быстрый матч"
-	if _step_btn:
-		_step_btn.disabled = match_finished
-
-	if _log_label:
-		_log_label.text = "\n".join(events_log)
-
-func _pick_opponent(gs: Node, my_club):
-	var my_id := _get_id(my_club, "")
-	var sched := get_node_or_null("/root/ScheduleSystem")
-	if sched != null and sched.has_method("get_next_fixture_for_club") and gs and "clubs" in gs and gs
+	elif ResourceLoader.exists(MENU_SCENE_PATH):
+		get_tree().change_scene_to_file(MENU_SCENE_PATH)
